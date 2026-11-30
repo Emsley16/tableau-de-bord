@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foie gras mi-cuit</title>
+<meta name="description" content="Recette du foie gras mi-cuit en ballotin : doses, format et durées de cuisson calculés selon le poids.">
+<meta name="theme-color" content="#0d6e6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Foie gras">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout : une seule colonne pensée pour le téléphone ; le poids en haut, un bandeau de résultats,
+   le calendrier, puis la recette en sept étapes numérotées dans l'ordre réel d'exécution. */
+:root {
+  --bg: #edf2f2;
+  --surface: #fafcfc;
+  --ink: #132224;
+  --muted: #56686b;
+  --line: #d3dddd;
+  --accent: #0d6e6e;
+  --on-accent: #ffffff;
+  --warn: #a8480a;
+  --warn-bg: #fbeadb;
+  --safe: #2b5d1f;
+  --safe-bg: #e4efdc;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1a1c;
+    --surface: #17262a;
+    --ink: #e6eeee;
+    --muted: #9bb0b3;
+    --line: #2a3d41;
+    --accent: #4fc4c0;
+    --on-accent: #06211f;
+    --warn: #f0a15c;
+    --warn-bg: #3a2616;
+    --safe: #a9d893;
+    --safe-bg: #1b2e1a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1a1c;
+  --surface: #17262a;
+  --ink: #e6eeee;
+  --muted: #9bb0b3;
+  --line: #2a3d41;
+  --accent: #4fc4c0;
+  --on-accent: #06211f;
+  --warn: #f0a15c;
+  --warn-bg: #3a2616;
+  --safe: #a9d893;
+  --safe-bg: #1b2e1a;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+}
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+h1 { font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
+h2 { font-size: 19px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; }
+h3 { font-size: 15px; font-weight: 700; }
+h2 .num {
+  font-size: 14px; font-weight: 700; color: var(--on-accent); background: var(--accent);
+  width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center;
+  justify-content: center; flex: none; transform: translateY(-1px);
+}
+p { margin: 0; }
+.lede { color: var(--muted); margin-top: 6px; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.hint { color: var(--muted); font-size: 14px; }
+label, .label { font-weight: 600; font-size: 15px; }
+
+/* Poids */
+.weight-row { display: flex; gap: 10px; align-items: stretch; }
+.weight-field {
+  flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 6px;
+  border: 2px solid var(--accent); border-radius: 12px; padding: 6px 12px; background: var(--bg);
+}
+.weight-field input {
+  width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink);
+  font-family: var(--font-display); font-weight: 700; font-size: 34px; text-align: right;
+  font-variant-numeric: tabular-nums; padding: 0; -moz-appearance: textfield; appearance: textfield;
+}
+.weight-field input::-webkit-outer-spin-button,
+.weight-field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.weight-field input:focus { outline: none; }
+.weight-field:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.weight-field span { font-weight: 600; color: var(--muted); font-size: 18px; }
+button {
+  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; cursor: pointer; min-height: 44px; padding: 8px 12px;
+}
+button:focus-visible, input[type="range"]:focus-visible, input[type="date"]:focus-visible,
+summary:focus-visible, a:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px;
+}
+.step-btn { width: 52px; font-size: 22px; font-weight: 600; flex: none; border-color: var(--accent); color: var(--accent); }
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; height: 28px; }
+input[type="date"] {
+  font: inherit; font-weight: 600; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 44px;
+}
+
+/* Bandeau de résultats */
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile {
+  background: var(--accent); color: var(--on-accent); border-radius: 14px; padding: 12px 10px;
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.tile .k { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; }
+.tile .v { font-family: var(--font-display); font-weight: 700; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile .s { font-size: 13px; opacity: 0.9; }
+@media (max-width: 380px) {
+  .summary { grid-template-columns: 1fr 1fr; }
+  .tile:first-child { grid-column: 1 / -1; }
+}
+
+/* Listes de valeurs */
+.rows { display: flex; flex-direction: column; }
+.row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 9px 0; border-top: 1px solid var(--line);
+}
+.row:first-child { border-top: 0; padding-top: 0; }
+.row:last-child { padding-bottom: 0; }
+.row .name { color: var(--muted); }
+.row .val { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.row .val.big { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+
+/* Gestes de la recette */
+ol.steps, ul.plain { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+ol.steps { counter-reset: geste; }
+ol.steps li { counter-increment: geste; display: grid; grid-template-columns: 22px 1fr; gap: 8px; }
+ol.steps li::before {
+  content: counter(geste, lower-alpha); font-weight: 700; color: var(--accent);
+  font-family: var(--font-display); font-size: 15px;
+}
+ul.plain li { display: grid; grid-template-columns: 14px 1fr; gap: 8px; }
+ul.plain li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-top: 9px; }
+ol.steps b, ul.plain b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.safety {
+  background: var(--safe-bg); color: var(--ink); border-left: 4px solid var(--safe);
+  border-radius: 8px; padding: 10px 12px; font-size: 14.5px;
+}
+.safety .tag {
+  display: block; color: var(--safe); font-weight: 700; font-size: 12px;
+  text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px;
+}
+
+/* Choix segmentés */
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg button { flex: 1 1 0; min-width: 52px; padding: 8px 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.inline-stepper { display: flex; align-items: center; gap: 10px; }
+.inline-stepper output { min-width: 64px; text-align: center; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.inline-stepper button { width: 44px; font-size: 20px; font-weight: 600; }
+.between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.link-btn { border: 0; background: transparent; color: var(--accent); font-weight: 600; text-decoration: underline; padding: 8px 0; min-height: 44px; }
+.link-btn[hidden] { display: none; }
+
+.warn {
+  background: var(--warn-bg); color: var(--warn); border-left: 4px solid var(--warn);
+  border-radius: 8px; padding: 10px 12px; font-size: 14px; font-weight: 500;
+}
+.warn[hidden] { display: none; }
+
+/* Courbe */
+figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+figcaption { font-size: 14px; color: var(--muted); }
+svg { width: 100%; height: auto; display: block; }
+.grid { stroke: var(--line); stroke-width: 1; }
+.axis-text { fill: var(--muted); font-family: var(--font-body); font-size: 11px; }
+.bath-line { stroke: var(--muted); stroke-width: 1.5; }
+.target-line { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.curve { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.band { fill: var(--accent); opacity: 0.14; }
+.dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.label-strong { fill: var(--ink); font-family: var(--font-body); font-size: 11px; font-weight: 600; }
+
+details { border-top: 1px solid var(--line); padding-top: 12px; }
+summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 32px; }
+details .inner { display: flex; flex-direction: column; gap: 14px; padding-top: 12px; }
+footer { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 8px; padding: 0 4px; }
+footer strong { color: var(--ink); }
+a { color: var(--accent); }
+.primary-btn { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+#install-card[hidden] { display: none; }
+#share-msg:empty { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Foie gras mi-cuit</h1>
+    <p class="lede">Recette en ballotin, poché à basse température. Doses, format et durées se recalculent selon le poids.</p>
+  </header>
+
+  <section class="card" aria-labelledby="w-label">
+    <label id="w-label" for="weight">Poids du foie déveiné</label>
+    <div class="weight-row">
+      <button type="button" class="step-btn" id="w-minus" aria-label="Retirer 10 grammes">−</button>
+      <div class="weight-field">
+        <input id="weight" type="number" inputmode="numeric" min="150" max="2000" step="1" value="500">
+        <span>g</span>
+      </div>
+      <button type="button" class="step-btn" id="w-plus" aria-label="Ajouter 10 grammes">+</button>
+    </div>
+    <input id="weight-range" type="range" min="200" max="1500" step="10" value="500" aria-label="Poids du foie en grammes">
+    <p class="hint">Avant l'achat, saisir le poids prévu. Après le déveinage, corriger avec le poids réel : le sel se dose au gramme près.</p>
+  </section>
+
+  <section class="summary" aria-label="Résultats">
+    <div class="tile"><span class="k">Cuisson</span><span class="v" id="sum-time">–</span><span class="s" id="sum-bath">–</span></div>
+    <div class="tile"><span class="k">Ballotin</span><span class="v" id="sum-shape">–</span><span class="s" id="sum-length">–</span></div>
+    <div class="tile"><span class="k">Parts</span><span class="v" id="sum-parts">–</span><span class="s">tranches de 50 à 60 g</span></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-plan">
+    <h2 id="h-plan">Calendrier</h2>
+    <div class="between">
+      <label for="meal-date">Jour du repas</label>
+      <input type="date" id="meal-date">
+    </div>
+    <div class="rows">
+      <div class="row"><span class="name">Achat du foie</span><span class="val" id="p-buy">–</span></div>
+      <div class="row"><span class="name">Étapes 1 à 3, préparation</span><span class="val" id="p-prep">–</span></div>
+      <div class="row"><span class="name">Étapes 4 et 5, cuisson</span><span class="val big" id="p-cook">–</span></div>
+      <div class="row"><span class="name">Repas</span><span class="val" id="p-meal">–</span></div>
+      <div class="row"><span class="name">À finir au plus tard</span><span class="val" id="p-limit">–</span></div>
+    </div>
+    <p class="hint">Trois jours de repos entre cuisson et repas, sept jours de garde au plus après cuisson.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-before">
+    <h2 id="h-before">Avant de commencer</h2>
+    <h3>Le foie</h3>
+    <ul class="plain">
+      <li><span>Foie gras de canard cru, catégorie extra, extra-frais, dans sa date limite. Au froid, entre 0 et 4 °C, jusqu'au déveinage.</span></li>
+      <li><span>Couleur ivoire régulière, sans tache ni hématome. Il cède sous le doigt et garde l'empreinte.</span></li>
+    </ul>
+    <h3>Le matériel</h3>
+    <ul class="plain">
+      <li><span>Thermomètre à sonde. Le contrôler dans un verre d'eau et de glaçons : il doit afficher 0 °C, à 1 °C près.</span></li>
+      <li><span>Balance au dixième de gramme pour l'assaisonnement.</span></li>
+      <li><span>Film alimentaire portant la mention cuisson ou micro-ondes.</span></li>
+      <li><span>Faitout de <b id="m-liters">–</b> au moins, une assiette pour lester, de la ficelle, 1 kg de glaçons.</span></li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="h-vein">
+    <h2 id="h-vein"><span class="num">1</span>Déveiner</h2>
+    <ol class="steps">
+      <li><span>Sortir le foie du réfrigérateur 30 à 45 min avant, pas davantage. Il doit plier sans casser.</span></li>
+      <li><span>Mains, couteau et plan de travail propres. Séparer les deux lobes à la main.</span></li>
+      <li><span>Ouvrir chaque lobe par sa face intérieure. Dégager les deux veines principales avec le dos d'une cuillère, puis tirer doucement depuis la base.</span></li>
+      <li><span>Ôter les traces verdâtres, amères, et les points de sang. Un petit vaisseau oublié vaut mieux qu'un foie réduit en purée.</span></li>
+      <li><span>Peser le foie déveiné et corriger le poids en haut de page.</span></li>
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="h-season">
+    <h2 id="h-season"><span class="num">2</span>Assaisonner</h2>
+    <div class="field">
+      <span class="label" id="salt-label">Salage, en grammes par kilo</span>
+      <div class="seg" role="group" aria-labelledby="salt-label" id="salt-seg">
+        <button type="button" id="salt-10" data-salt="10" aria-pressed="false">Doux 10</button>
+        <button type="button" id="salt-12" data-salt="12" aria-pressed="true">Usuel 12</button>
+        <button type="button" id="salt-14" data-salt="14" aria-pressed="false">Marqué 14</button>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row"><span class="name">Sel fin</span><span class="val big" id="q-salt">–</span></div>
+      <div class="row"><span class="name">Poivre moulu (3 g/kg)</span><span class="val" id="q-pepper">–</span></div>
+      <div class="row"><span class="name">Sucre (2 g/kg)</span><span class="val" id="q-sugar">–</span></div>
+      <div class="row"><span class="name">Cognac ou pineau (20 ml/kg)</span><span class="val" id="q-alcohol">–</span></div>
+    </div>
+    <ol class="steps">
+      <li><span>Mélanger le sel, le poivre et le sucre dans un bol.</span></li>
+      <li><span>Saupoudrer les deux faces du foie ouvert en tenant la main haute, pour une répartition régulière.</span></li>
+      <li><span>Arroser avec l'alcool.</span></li>
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="h-roll">
+    <h2 id="h-roll"><span class="num">3</span>Rouler</h2>
+    <div class="between">
+      <div class="field">
+        <span class="label" id="count-label">Nombre de ballotins</span>
+        <div class="inline-stepper" role="group" aria-labelledby="count-label">
+          <button type="button" id="n-minus" aria-label="Un ballotin de moins">−</button>
+          <output id="n-out">1</output>
+          <button type="button" id="n-plus" aria-label="Un ballotin de plus">+</button>
+        </div>
+      </div>
+      <button type="button" class="link-btn" id="auto-btn" hidden>Reprendre la proposition</button>
+    </div>
+    <div class="field">
+      <span class="label" id="diam-label">Diamètre du ballotin</span>
+      <div class="seg" role="group" aria-labelledby="diam-label" id="diam-seg">
+        <button type="button" id="d-50" data-d="5" aria-pressed="false">5 cm</button>
+        <button type="button" id="d-55" data-d="5.5" aria-pressed="false">5,5</button>
+        <button type="button" id="d-60" data-d="6" aria-pressed="true">6</button>
+        <button type="button" id="d-65" data-d="6.5" aria-pressed="false">6,5</button>
+        <button type="button" id="d-70" data-d="7" aria-pressed="false">7</button>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row"><span class="name">Poids par ballotin</span><span class="val" id="r-per">–</span></div>
+      <div class="row"><span class="name">Longueur à obtenir</span><span class="val big" id="r-length">–</span></div>
+    </div>
+    <p class="warn" id="shape-warn" hidden></p>
+    <ol class="steps">
+      <li><span>Étaler un grand rectangle de film sur le plan de travail légèrement humide. Poser le foie : grand lobe face lisse contre le film, petits morceaux au centre.</span></li>
+      <li><span>Rouler en serrant fort jusqu'à obtenir <b id="t-roll">–</b>, régulier d'un bout à l'autre.</span></li>
+      <li><span>Percer les bulles d'air à l'aiguille. Tordre les extrémités comme une papillote et les nouer.</span></li>
+      <li><span>Ajouter deux couches de film et ficeler les bouts. Le ballotin doit être étanche.</span></li>
+      <li><span>Remettre aussitôt au réfrigérateur pour 12 à 24 h : le sel diffuse jusqu'au cœur.</span></li>
+    </ol>
+    <p class="safety"><span class="tag">Sécurité</span>Du début du déveinage au retour au froid, viser moins d'une heure à température ambiante.</p>
+    <p class="hint">Le temps de cuisson dépend du diamètre, pas du poids. Un foie plus lourd donne un ballotin plus long, ou plusieurs ballotins, à durée égale.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-cook">
+    <h2 id="h-cook"><span class="num">4</span>Cuire</h2>
+    <ol class="steps">
+      <li><span>Chauffer <b id="t-water">–</b> dans le faitout.</span></li>
+      <li><span>Y plonger <b id="t-plunge">–</b>. L'eau retombe vers <b id="t-bath1">–</b>.</span></li>
+      <li><span>Tenir <b id="t-bath2">–</b> : feu au minimum, ou faitout couvert dans un four à 60 °C. Contrôler toutes les 10 min ; un verre d'eau froide corrige un dépassement.</span></li>
+      <li><span>À <b id="t-first">–</b>, première mesure : sortir le ballotin, piquer la sonde par une extrémité, dans l'axe, jusqu'au milieu.</span></li>
+      <li><span>Arrêter à <b id="t-core">–</b> à cœur, attendu vers <b id="t-probable">–</b>. Refermer le trou de sonde d'un tour de film.</span></li>
+    </ol>
+    <div class="rows">
+      <div class="row"><span class="name">Volume d'eau minimum</span><span class="val" id="c-water">–</span></div>
+      <div class="row"><span class="name">Eau avant immersion</span><span class="val" id="c-preheat">–</span></div>
+      <div class="row"><span class="name">Bain pendant la cuisson</span><span class="val" id="c-bath">–</span></div>
+      <div class="row"><span class="name">Première mesure à cœur</span><span class="val" id="c-first">–</span></div>
+      <div class="row"><span class="name">Durée probable</span><span class="val big" id="c-time">–</span></div>
+      <div class="row"><span class="name">Température à cœur visée</span><span class="val" id="c-core">–</span></div>
+    </div>
+    <figure>
+      <svg id="chart" viewBox="0 0 320 160" role="img" aria-labelledby="chart-cap"></svg>
+      <figcaption id="chart-cap">Montée en température au cœur du ballotin. La zone claire couvre l'incertitude du calcul.</figcaption>
+    </figure>
+    <p class="hint" id="c-late">–</p>
+    <p class="safety"><span class="tag">Sécurité</span>Une cuisson commencée va à son terme, sans pause ni reprise. Le ballotin passe directement du bain chaud au bain glacé.</p>
+    <details>
+      <summary>Régler les températures</summary>
+      <div class="inner">
+        <div class="field">
+          <span class="label" id="tb-label">Température du bain</span>
+          <div class="inline-stepper" role="group" aria-labelledby="tb-label">
+            <button type="button" id="tb-minus" aria-label="Bain un degré plus froid">−</button>
+            <output id="tb-out">58 °C</output>
+            <button type="button" id="tb-plus" aria-label="Bain un degré plus chaud">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label" id="tc-label">Température à cœur visée</span>
+          <div class="inline-stepper" role="group" aria-labelledby="tc-label">
+            <button type="button" id="tc-minus" aria-label="Cœur un degré plus froid">−</button>
+            <output id="tc-out">54 °C</output>
+            <button type="button" id="tc-plus" aria-label="Cœur un degré plus chaud">+</button>
+          </div>
+        </div>
+        <p class="hint">Le cœur visé reste au moins 2 °C sous le bain : plus près, l'attente s'allonge sans gain.</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="h-chill">
+    <h2 id="h-chill"><span class="num">5</span>Refroidir</h2>
+    <ol class="steps">
+      <li><span>Plonger aussitôt <b id="t-chill-what">–</b> dans un bain d'eau et de glaçons, pendant <b id="t-chill">–</b>.</span></li>
+      <li><span>Remettre des glaçons dès qu'ils ont fondu : l'eau doit rester glacée jusqu'au bout.</span></li>
+      <li><span>Essuyer, resserrer d'un tour de film si le boudin s'est détendu, puis mettre au réfrigérateur.</span></li>
+    </ol>
+    <div class="rows">
+      <div class="row"><span class="name">Bain glacé</span><span class="val big" id="c-chill">–</span></div>
+    </div>
+    <p class="safety"><span class="tag">Sécurité</span>Objectif : cœur sous 10 °C en moins de 2 h, la règle de refroidissement rapide de la restauration collective. La durée de bain glacé est calculée pour ce diamètre.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-rest">
+    <h2 id="h-rest"><span class="num">6</span>Laisser maturer</h2>
+    <ul class="plain">
+      <li><span>Réfrigérateur entre 0 et 4 °C, dans la zone la plus froide, 3 jours au moins. La texture se raffermit et le goût s'arrondit.</span></li>
+      <li><span>Noter la date de cuisson sur le film.</span></li>
+    </ul>
+    <div class="rows">
+      <div class="row"><span class="name">Repos avant dégustation</span><span class="val">3 jours minimum</span></div>
+      <div class="row"><span class="name">Garde après cuisson</span><span class="val">7 jours au plus</span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-serve">
+    <h2 id="h-serve"><span class="num">7</span>Servir</h2>
+    <ul class="plain">
+      <li><span>Sortir le ballotin 15 à 20 min avant le service.</span></li>
+      <li><span>Retirer le film. Trancher à 1 cm avec une lame trempée dans l'eau chaude et essuyée entre chaque tranche.</span></li>
+      <li><span>Fleur de sel et poivre concassé au dernier moment.</span></li>
+      <li><span>Refilmer le reste au contact et le remettre au froid dès le service terminé.</span></li>
+    </ul>
+  </section>
+
+  <section class="card" id="install-card" aria-labelledby="h-install">
+    <h2 id="h-install">Installer l'application</h2>
+    <ul class="plain">
+      <li><span><b>iPhone</b> : ouvrir cette page dans Safari, toucher Partager, puis « Sur l'écran d'accueil ».</span></li>
+      <li><span><b>Android</b> : ouvrir cette page dans Chrome, toucher le menu ⋮, puis « Installer l'application ».</span></li>
+    </ul>
+    <p class="hint">Une fois installée, elle s'ouvre comme une application et fonctionne sans réseau.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-share">
+    <h2 id="h-share">Partager</h2>
+    <button type="button" class="primary-btn" id="share-btn">Envoyer le lien de l'application</button>
+    <p class="hint" id="share-msg" role="status"></p>
+  </section>
+
+  <footer>
+    <p><strong>À qui ne pas le servir.</strong> Un mi-cuit maison n'est pas pasteurisé. Santé publique France classe le foie gras parmi les aliments à éviter pour les femmes enceintes, les personnes immunodéprimées et les personnes âgées fragiles, en raison du risque de listériose : <a href="https://www.santepubliquefrance.fr/listeriose/la-maladie">santepubliquefrance.fr</a>.</p>
+    <p><strong>D'où viennent les durées.</strong> Calcul de conduction de chaleur dans un cylindre, foie à 6 °C au départ, avec les propriétés mesurées du foie gras de canard (densité 0,947, conductivité 0,33 W/m·°C). C'est une estimation : la sonde à cœur reste l'arbitre.</p>
+    <p>Version 2026.11.30</p>
+  </footer>
+</main>
+
+<script>
+/*CALC-START*/
+var DENSITY = 0.947;            // g/cm3, foie gras de canard a 20 C (mesure publiee)
+var ALPHA_MID = 1.10e-7;        // m2/s, diffusivite thermique retenue
+var ALPHA_FAST = 1.25e-7;       // borne haute : cuisson plus rapide
+var ALPHA_SLOW = 1.00e-7;       // borne basse : cuisson plus lente
+var T_START = 6;                // C, foie tout juste sorti du refrigerateur
+var T_ICE = 2;                  // C, bain d'eau et de glacons
+var T_CHILLED = 10;             // C, seuil a coeur du refroidissement rapide
+var CP_FOIE = 3.0;              // kJ/kg.C, chaleur massique apparente (fonte des graisses incluse)
+var DIAMETERS = [5, 5.5, 6, 6.5, 7];
+var J0_ZEROS = [2.404826, 5.520078, 8.653728, 11.791534, 14.930918,
+                18.071064, 21.211637, 24.352472, 27.493479, 30.634606];
+
+function besselJ1(x) {
+  var n = 2000, sum = 0, h = Math.PI / n;
+  for (var i = 0; i < n; i++) {
+    var t = (i + 0.5) * h;
+    sum += Math.cos(t - x * Math.sin(t));
+  }
+  return sum * h / Math.PI;
+}
+var SERIES_COEF = J0_ZEROS.map(function (z) { return 2 / (z * besselJ1(z)); });
+
+// Ecart relatif restant au centre d'un cylindre long, surface a la temperature du bain.
+function thetaCenter(fo) {
+  if (fo < 0.02) return 1;      // la chaleur n'a pas encore atteint le centre ; la serie y converge mal
+  var s = 0;
+  for (var i = 0; i < J0_ZEROS.length; i++) {
+    s += SERIES_COEF[i] * Math.exp(-J0_ZEROS[i] * J0_ZEROS[i] * fo);
+  }
+  return Math.min(1, Math.max(0, s));
+}
+function fourierFor(theta) {
+  var lo = 0, hi = 5;
+  for (var i = 0; i < 60; i++) {
+    var mid = (lo + hi) / 2;
+    if (thetaCenter(mid) > theta) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+// Minutes pour que le centre passe de tInit a tTarget dans un bain a tSurround (chauffe ou refroidissement).
+function minutesToReach(dCm, tSurround, tInit, tTarget, alpha) {
+  var r = dCm / 200;
+  var theta = (tTarget - tSurround) / (tInit - tSurround);
+  return fourierFor(theta) * r * r / alpha / 60;
+}
+function cookMinutes(dCm, tBath, tCore, alpha) {
+  return minutesToReach(dCm, tBath, T_START, tCore, alpha);
+}
+// Bain glace : hypothese prudente (ballotin entier a la temperature du bain chaud, diffusivite basse).
+function chillMinutes(dCm, tBath) {
+  return Math.ceil(minutesToReach(dCm, T_ICE, tBath, T_CHILLED, ALPHA_SLOW) / 5) * 5;
+}
+function coreTempAt(minutes, dCm, tBath, alpha) {
+  var r = dCm / 200;
+  var fo = alpha * minutes * 60 / (r * r);
+  return tBath - (tBath - T_START) * thetaCenter(fo);
+}
+function ballotinLength(gramsEach, dCm) {
+  var volume = gramsEach / DENSITY;
+  return volume / (Math.PI * dCm * dCm / 4);
+}
+function autoShape(weight) {
+  var n = Math.max(1, Math.ceil(weight / 700));
+  var volume = weight / n / DENSITY;
+  var ideal = Math.sqrt(4 * volume / (Math.PI * 20));   // vise 20 cm de long
+  var d = Math.round(ideal * 2) / 2;
+  d = Math.min(6.5, Math.max(5, d));
+  return { n: n, d: d };
+}
+function compute(s) {
+  var w = s.weight;
+  var per = w / s.n;
+  var length = ballotinLength(per, s.d);
+  var mid = cookMinutes(s.d, s.tBath, s.tCore, ALPHA_MID);
+  var fast = cookMinutes(s.d, s.tBath, s.tCore, ALPHA_FAST);
+  var slow = cookMinutes(s.d, s.tBath, s.tCore, ALPHA_SLOW);
+  var probable = Math.round(mid / 5) * 5;
+  var first = Math.min(Math.floor(fast / 5) * 5, probable - 5);
+  var late = Math.max(Math.ceil(slow / 5) * 5, probable + 5);
+  var liters = Math.min(12, Math.max(6, Math.ceil(w / 1000 * 16)));
+  var drop = (w / 1000) * CP_FOIE * (s.tBath - T_START) / (liters * 4.18);
+  var preheat = Math.round(s.tBath + Math.min(drop, 4));
+  var warn = "";
+  if (length > 26) {
+    warn = "Ballotin de " + Math.round(length) + " cm : trop long pour la plupart des faitouts. Augmenter le diamètre ou faire un ballotin de plus.";
+  } else if (length < 1.5 * s.d) {
+    warn = "Ballotin court et trapu : la durée calculée devient moins fiable. Réduire le diamètre ou le nombre de ballotins.";
+  }
+  return {
+    salt: w * s.salt / 1000,
+    pepper: w * 3 / 1000,
+    sugar: w * 2 / 1000,
+    alcohol: w * 20 / 1000,
+    per: per,
+    length: length,
+    midExact: mid,
+    probable: probable,
+    first: first,
+    late: late,
+    chill: chillMinutes(s.d, s.tBath),
+    liters: liters,
+    preheat: preheat,
+    partsMin: Math.max(1, Math.round(w * 0.92 / 60)),
+    partsMax: Math.max(1, Math.round(w * 0.92 / 50)),
+    warn: warn
+  };
+}
+function fmtDuration(min) {
+  var h = Math.floor(min / 60), m = Math.round(min - h * 60);
+  if (h === 0) return m + " min";
+  if (m === 0) return h + " h";
+  return h + " h " + (m < 10 ? "0" + m : m);
+}
+// Calendrier : cuisson 3 jours avant le repas, preparation la veille, garde 7 jours apres cuisson.
+function parseDay(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  if (!m) return null;
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+  return isNaN(d.getTime()) ? null : d;
+}
+function addDays(date, n) {
+  var d = new Date(date.getTime());
+  d.setDate(d.getDate() + n);
+  return d;
+}
+function planDates(iso) {
+  var meal = parseDay(iso);
+  if (!meal) return null;
+  var cook = addDays(meal, -3);
+  var prep = addDays(cook, -1);
+  return { buy: addDays(prep, -1), prep: prep, cook: cook, meal: meal, limit: addDays(cook, 7) };
+}
+function isoDay(d) {
+  function p(x) { return x < 10 ? "0" + x : String(x); }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+/*CALC-END*/
+
+function defaultMealDate() {
+  var now = new Date();
+  var eve = new Date(now.getFullYear(), 11, 24, 12);
+  if (addDays(now, 4) > eve) eve = new Date(now.getFullYear() + 1, 11, 24, 12);
+  return isoDay(eve);
+}
+
+var state = { weight: 500, salt: 12, n: 1, d: 6, auto: true, tBath: 58, tCore: 54, meal: defaultMealDate() };
+var STORE_KEY = "foie-gras-ballotin";
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    var saved = JSON.parse(raw);
+    if (typeof saved.weight === "number" && saved.weight >= 150 && saved.weight <= 2000) state.weight = saved.weight;
+    if ([10, 12, 14].indexOf(saved.salt) >= 0) state.salt = saved.salt;
+    if (typeof saved.auto === "boolean") state.auto = saved.auto;
+    if (saved.n >= 1 && saved.n <= 4) state.n = Math.round(saved.n);
+    if (DIAMETERS.indexOf(saved.d) >= 0) state.d = saved.d;
+    if (saved.tBath >= 56 && saved.tBath <= 60) state.tBath = Math.round(saved.tBath);
+    if (saved.tCore >= 52 && saved.tCore <= 58) state.tCore = Math.round(saved.tCore);
+    if (parseDay(saved.meal)) state.meal = saved.meal;
+  } catch (e) { /* stockage indisponible : on garde les valeurs par défaut */ }
+}
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* sans gravité */ }
+}
+
+function $(id) { return document.getElementById(id); }
+function fr(x, digits) {
+  return x.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+function fmtDay(d) {
+  return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+}
+function fmtDayShort(d) {
+  return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+}
+
+function drawChart(r) {
+  var W = 320, H = 160, L = 30, R = 10, T = 12, B = 24;
+  var tMax = r.late + 10;
+  var yMax = state.tBath + 4;
+  function x(min) { return L + (W - L - R) * min / tMax; }
+  function y(temp) { return H - B - (H - T - B) * temp / yMax; }
+  function path(alpha) {
+    var pts = [];
+    for (var i = 0; i <= 80; i++) {
+      var m = tMax * i / 80;
+      pts.push(x(m).toFixed(1) + "," + y(coreTempAt(m, state.d, state.tBath, alpha)).toFixed(1));
+    }
+    return pts;
+  }
+  var fast = path(ALPHA_FAST), slow = path(ALPHA_SLOW), mid = path(ALPHA_MID);
+  var band = "M" + fast.join(" L") + " L" + slow.slice().reverse().join(" L") + " Z";
+  var out = "";
+  [20, 40].forEach(function (t) {
+    out += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '"/>';
+    out += '<text class="axis-text" x="' + (L - 5) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + t + '°</text>';
+  });
+  out += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '"/>';
+  for (var m = 15; m < tMax; m += 15) {
+    out += '<line class="grid" x1="' + x(m) + '" x2="' + x(m) + '" y1="' + y(0) + '" y2="' + (y(0) + 4) + '"/>';
+  }
+  out += '<line class="bath-line" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(state.tBath) + '" y2="' + y(state.tBath) + '"/>';
+  out += '<text class="axis-text" x="' + (L + 4) + '" y="' + (y(state.tBath) - 4) + '">bain ' + state.tBath + ' °C</text>';
+  out += '<line class="target-line" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(state.tCore) + '" y2="' + y(state.tCore) + '"/>';
+  out += '<text class="label-strong" x="' + (L + 4) + '" y="' + (y(state.tCore) + 13) + '">cœur visé ' + state.tCore + ' °C</text>';
+  out += '<path class="band" d="' + band + '"/>';
+  out += '<polyline class="curve" points="' + mid.join(" ") + '"/>';
+  var px = x(r.probable), py = y(coreTempAt(r.probable, state.d, state.tBath, ALPHA_MID));
+  out += '<line class="grid" x1="' + px + '" x2="' + px + '" y1="' + py + '" y2="' + y(0) + '"/>';
+  out += '<circle class="dot" cx="' + px + '" cy="' + py + '" r="5"/>';
+  out += '<text class="axis-text" x="' + L + '" y="' + (H - 6) + '">0</text>';
+  out += '<text class="label-strong" x="' + px + '" y="' + (H - 6) + '" text-anchor="middle">' + fmtDuration(r.probable) + '</text>';
+  $("chart").innerHTML = out;
+}
+
+function renderPlan() {
+  var p = planDates(state.meal);
+  if ($("meal-date").value !== state.meal) $("meal-date").value = state.meal;
+  if (!p) return;
+  $("p-buy").textContent = fmtDayShort(p.buy) + " ou " + fmtDay(p.prep);
+  $("p-prep").textContent = fmtDay(p.prep);
+  $("p-cook").textContent = fmtDay(p.cook);
+  $("p-meal").textContent = fmtDay(p.meal);
+  $("p-limit").textContent = fmtDay(p.limit);
+}
+
+function render() {
+  if (state.tCore > state.tBath - 2) state.tCore = state.tBath - 2;
+  if (state.tCore < 52) state.tCore = 52;
+  if (state.auto) {
+    var shape = autoShape(state.weight);
+    state.n = shape.n; state.d = shape.d;
+  }
+  var r = compute(state);
+  var many = state.n > 1;
+  var dTxt = fr(state.d, state.d % 1 ? 1 : 0);
+  var bathTxt = state.tBath + " °C";
+
+  $("weight-range").value = Math.min(1500, Math.max(200, state.weight));
+  if (document.activeElement !== $("weight")) $("weight").value = state.weight;
+
+  $("sum-time").textContent = fmtDuration(r.probable);
+  $("sum-bath").textContent = "bain à " + bathTxt;
+  $("sum-shape").textContent = "Ø " + dTxt + " cm";
+  $("sum-length").textContent = state.n + (many ? " ballotins de " : " ballotin de ") + Math.round(r.length) + " cm";
+  $("sum-parts").textContent = r.partsMin === r.partsMax ? String(r.partsMin) : r.partsMin + " à " + r.partsMax;
+
+  $("m-liters").textContent = r.liters + " L";
+
+  $("q-salt").textContent = fr(r.salt, 1) + " g";
+  $("q-pepper").textContent = fr(r.pepper, 1) + " g";
+  $("q-sugar").textContent = fr(r.sugar, 1) + " g";
+  $("q-alcohol").textContent = Math.round(r.alcohol) + " ml";
+  Array.prototype.forEach.call(document.querySelectorAll("#salt-seg button"), function (b) {
+    b.setAttribute("aria-pressed", String(Number(b.dataset.salt) === state.salt));
+  });
+
+  $("n-out").textContent = state.n;
+  Array.prototype.forEach.call(document.querySelectorAll("#diam-seg button"), function (b) {
+    b.setAttribute("aria-pressed", String(Number(b.dataset.d) === state.d));
+  });
+  $("r-per").textContent = Math.round(r.per) + " g";
+  $("r-length").textContent = Math.round(r.length) + " cm";
+  $("shape-warn").hidden = !r.warn;
+  $("shape-warn").textContent = r.warn;
+  $("auto-btn").hidden = state.auto;
+  $("t-roll").textContent = (many ? state.n + " boudins de " : "un boudin de ") + dTxt + " cm de diamètre sur " +
+    Math.round(r.length) + " cm de long";
+
+  $("t-water").textContent = r.liters + " L d'eau à " + r.preheat + " °C";
+  $("t-plunge").textContent = many
+    ? "les " + state.n + " ballotins tout juste sortis du réfrigérateur, lestés d'une assiette"
+    : "le ballotin tout juste sorti du réfrigérateur, lesté d'une assiette";
+  $("t-bath1").textContent = bathTxt;
+  $("t-bath2").textContent = bathTxt;
+  $("t-first").textContent = fmtDuration(r.first);
+  $("t-core").textContent = state.tCore + " °C";
+  $("t-probable").textContent = fmtDuration(r.probable);
+
+  $("c-water").textContent = r.liters + " L";
+  $("c-preheat").textContent = r.preheat + " °C";
+  $("c-bath").textContent = bathTxt;
+  $("c-first").textContent = "à " + fmtDuration(r.first);
+  $("c-time").textContent = fmtDuration(r.probable);
+  $("c-core").textContent = state.tCore + " °C";
+  $("c-late").textContent = "Si le cœur n'atteint pas " + state.tCore + " °C au bout de " + fmtDuration(r.late) +
+    ", contrôler la température du bain. À cette température, quelques minutes de plus ne surcuisent pas le foie.";
+  $("tb-out").textContent = bathTxt;
+  $("tc-out").textContent = state.tCore + " °C";
+
+  $("t-chill-what").textContent = many ? "les ballotins" : "le ballotin";
+  $("t-chill").textContent = fmtDuration(r.chill);
+  $("c-chill").textContent = fmtDuration(r.chill);
+
+  drawChart(r);
+  renderPlan();
+  saveState();
+}
+
+function setWeight(v) {
+  if (!isFinite(v)) return;
+  state.weight = Math.min(2000, Math.max(150, Math.round(v)));
+  render();
+}
+
+loadState();
+$("weight").addEventListener("input", function (e) {
+  var v = Number(e.target.value);
+  if (v >= 150 && v <= 2000) setWeight(v);
+});
+$("weight").addEventListener("blur", function (e) { setWeight(Number(e.target.value) || state.weight); $("weight").value = state.weight; });
+$("weight-range").addEventListener("input", function (e) { setWeight(Number(e.target.value)); $("weight").value = state.weight; });
+$("w-minus").addEventListener("click", function () { setWeight(state.weight - 10); $("weight").value = state.weight; });
+$("w-plus").addEventListener("click", function () { setWeight(state.weight + 10); $("weight").value = state.weight; });
+$("meal-date").addEventListener("change", function (e) {
+  if (parseDay(e.target.value)) { state.meal = e.target.value; render(); }
+});
+$("salt-seg").addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  state.salt = Number(b.dataset.salt); render();
+});
+$("diam-seg").addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  state.d = Number(b.dataset.d); state.auto = false; render();
+});
+$("n-minus").addEventListener("click", function () { state.n = Math.max(1, state.n - 1); state.auto = false; render(); });
+$("n-plus").addEventListener("click", function () { state.n = Math.min(4, state.n + 1); state.auto = false; render(); });
+$("auto-btn").addEventListener("click", function () { state.auto = true; render(); });
+$("tb-minus").addEventListener("click", function () { state.tBath = Math.max(56, state.tBath - 1); render(); });
+$("tb-plus").addEventListener("click", function () { state.tBath = Math.min(60, state.tBath + 1); render(); });
+$("tc-minus").addEventListener("click", function () { state.tCore = Math.max(52, state.tCore - 1); render(); });
+$("tc-plus").addEventListener("click", function () { state.tCore = Math.min(state.tBath - 2, state.tCore + 1); render(); });
+render();
+
+// Application installée : la carte d'installation n'a plus lieu d'être.
+var installed = false;
+try {
+  installed = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+} catch (e) { /* navigateur ancien : on laisse la carte */ }
+if (installed) $("install-card").hidden = true;
+
+// Partage du lien : feuille de partage du téléphone, sinon copie dans le presse-papiers.
+$("share-btn").addEventListener("click", function () {
+  var url = location.href.split("#")[0].split("?")[0];
+  var msg = $("share-msg");
+  function copied() { msg.textContent = "Lien copié : " + url; }
+  function manual() { msg.textContent = "Lien à transmettre : " + url; }
+  if (navigator.share) {
+    navigator.share({ title: "Foie gras mi-cuit", text: "La recette du foie gras mi-cuit, avec le calcul des doses et de la cuisson.", url: url })
+      .catch(function (err) { if (!err || err.name !== "AbortError") manual(); });
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(copied, manual);
+  } else {
+    manual();
+  }
+});
+
+// Fonctionnement hors ligne.
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* sans gravité : l'application reste utilisable en ligne */ });
+  });
+}
+</script>
+</body>
+</html>
