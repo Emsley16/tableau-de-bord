@@ -457,7 +457,7 @@ a { color: var(--accent); }
   <footer>
     <p><strong>À qui ne pas le servir.</strong> Un mi-cuit maison n'est pas pasteurisé. Santé publique France classe le foie gras parmi les aliments à éviter pour les femmes enceintes, les personnes immunodéprimées et les personnes âgées fragiles, en raison du risque de listériose : <a href="https://www.santepubliquefrance.fr/listeriose/la-maladie">santepubliquefrance.fr</a>.</p>
     <p><strong>D'où viennent les durées.</strong> Calcul de conduction de chaleur dans un cylindre, foie à 6 °C au départ, avec les propriétés mesurées du foie gras de canard (densité 0,947, conductivité 0,33 W/m·°C). C'est une estimation : la sonde à cœur reste l'arbitre.</p>
-    <p>Version 2026.11.30b</p>
+    <p id="app-version">Version</p>
   </footer>
 </main>
 
@@ -610,6 +610,7 @@ function defaultMealDate() {
 
 var state = { weight: 500, salt: 12, n: 1, d: 6, auto: true, tBath: 58, tCore: 54, meal: defaultMealDate() };
 var STORE_KEY = "foie-gras-ballotin";
+var APP_VERSION = "2026.11.30c";   // à tenir identique à version.json
 
 function loadState() {
   try {
@@ -821,6 +822,32 @@ $("share-btn").addEventListener("click", function () {
     manual();
   }
 });
+
+// Mise à jour automatique : à chaque ouverture et à chaque retour au premier plan, l'application
+// compare sa version à celle publiée (version.json). Si elle diffère, elle se recharge une fois.
+// Les réglages sont conservés sur l'appareil, le rechargement ne fait rien perdre.
+$("app-version").textContent = "Version " + APP_VERSION;
+var lastUpdateCheck = 0;
+function checkUpdate() {
+  if (location.protocol.indexOf("http") !== 0) return;
+  var now = Date.now();
+  if (now - lastUpdateCheck < 60000) return;
+  lastUpdateCheck = now;
+  fetch("version.json", { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (v) {
+      if (!v || !v.version || v.version === APP_VERSION) return;
+      var tried = null;
+      try { tried = sessionStorage.getItem("foie-gras-maj"); } catch (e) { return; }
+      if (tried === v.version) return;          // déjà tenté pour cette version : pas de boucle de rechargement
+      try { sessionStorage.setItem("foie-gras-maj", v.version); } catch (e) { return; }
+      location.reload();
+    })
+    .catch(function () { /* hors ligne : on garde la version en place */ });
+}
+checkUpdate();
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") checkUpdate(); });
+window.addEventListener("pageshow", function (e) { if (e.persisted) checkUpdate(); });
 
 // Fonctionnement hors ligne.
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {

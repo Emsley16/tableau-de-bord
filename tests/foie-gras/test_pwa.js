@@ -5,12 +5,14 @@ const http = require("http"), fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const root = process.argv[2] || path.join(__dirname, "..", "..");   // racine du dépôt (contient foie-gras/)
 const PREFIX = "/tableau-de-bord";
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+let versionForcee = null;                       // simule la publication d'une nouvelle version
+const TYPES = { ".json": "application/json", ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]);
   if (p.indexOf(PREFIX) !== 0) { res.writeHead(404); return res.end(); }
   p = p.slice(PREFIX.length);
   if (p.endsWith("/")) p += "index.html";
+  if (versionForcee && p.endsWith("/version.json")) { res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ version: versionForcee })); }
   const file = path.join(root, p);
   if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end("404"); }
   res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
@@ -87,6 +89,22 @@ server.listen(0, async () => {
   await page.click("#share-btn");
   const msg = await page.evaluate(() => document.getElementById("share-msg").textContent);
   ok("partage : le lien affiché est celui du dossier", msg.indexOf(PREFIX + "/foie-gras/") > 0, msg);
+
+  // Mise à jour automatique : version.json identique à la version de la page, puis publication simulée
+  const ver = await page.evaluate(async () => ({ page: APP_VERSION, fichier: (await (await fetch("version.json", { cache: "no-store" })).json()).version, pied: document.getElementById("app-version").textContent }));
+  ok("version.json identique à la version de la page", ver.page === ver.fichier && ver.pied === "Version " + ver.page, JSON.stringify(ver));
+  let chargements = 0;
+  page.on("load", () => chargements++);
+  await page.evaluate(() => { lastUpdateCheck = 0; checkUpdate(); });
+  await page.waitForTimeout(1200);
+  ok("même version : pas de rechargement", chargements === 0, chargements + " rechargement(s)");
+  versionForcee = "9999.99.99";
+  await page.evaluate(() => { lastUpdateCheck = 0; checkUpdate(); });
+  await page.waitForTimeout(2500);
+  ok("nouvelle version publiée : un seul rechargement, sans boucle", chargements === 1, chargements + " rechargement(s)");
+  const apres = await page.evaluate(() => document.getElementById("sum-time").textContent);
+  ok("après rechargement : la page fonctionne", /h|min/.test(apres), apres);
+  versionForcee = null;
 
   ok("aucune erreur JavaScript", errors.length === 0, JSON.stringify(errors));
   if (process.argv[3]) await page.screenshot({ path: process.argv[3], fullPage: false });

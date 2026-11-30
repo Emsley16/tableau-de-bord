@@ -1,12 +1,13 @@
 /* Foie gras mi-cuit — service worker.
    Rôle : rendre l'application utilisable sans réseau (en cuisine, au sous-sol, en gîte).
-   Réseau d'abord : une nouvelle version publiée arrive dès la prochaine ouverture en ligne.
+   Réseau d'abord, sans passer par le cache du navigateur : ce qui est publié arrive
+   dès l'ouverture suivante. Le cache ne sert que de secours hors ligne.
+   Ce fichier ne porte pas de numéro de version : il n'a pas à être modifié lors d'une mise à jour.
    Aucune donnée personnelle ne transite ici : les réglages restent sur l'appareil. */
 
-const VERSION = "2026.11.30b";
-const CACHE = "foie-gras-" + VERSION;
+const CACHE = "foie-gras-v1";
 const FICHIERS = [
-  "./", "./index.html", "./manifest.webmanifest",
+  "./", "./index.html", "./manifest.webmanifest", "./version.json",
   "./icon-180.png", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png"
 ];
 const POLICES = ["https://fonts.googleapis.com", "https://fonts.gstatic.com"];
@@ -40,9 +41,9 @@ self.addEventListener("fetch", e => {
   }
   if (origine !== location.origin) return;
 
-  // Fichiers de l'application : réseau d'abord, cache en secours.
+  // Fichiers de l'application : réseau d'abord (sans cache HTTP), cache en secours.
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-store" })
       .then(rep => {
         if (rep && rep.ok) {
           const copie = rep.clone();

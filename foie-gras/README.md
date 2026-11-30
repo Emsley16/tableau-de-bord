@@ -8,10 +8,11 @@ Adresse : https://emsley16.github.io/tableau-de-bord/foie-gras/
 
 ## Les fichiers
 
-Sept fichiers, tous dans ce dossier :
+Huit fichiers, tous dans ce dossier :
 
 - `index.html` : l'application entière (recette, calculs, mise en page)
 - `sw.js` : fonctionnement hors ligne
+- `version.json` : numéro de la version publiée, lu à chaque ouverture
 - `manifest.webmanifest` : déclaration d'installation
 - `icon-180.png` : icône iPhone / iPad
 - `icon-192.png`, `icon-512.png` : icônes Android et navigateur
@@ -19,9 +20,13 @@ Sept fichiers, tous dans ce dossier :
 
 ## Mettre à jour
 
-Modifier `index.html`, puis changer le numéro de version à deux endroits : en bas de
-`index.html` et dans `sw.js` (constante `VERSION`). Relancer les tests du dossier
-`tests/foie-gras/` avant de publier.
+Modifier `index.html`, puis changer le numéro de version à deux endroits, à l'identique :
+la constante `APP_VERSION` dans `index.html` et le fichier `version.json`. Relancer les
+tests du dossier `tests/foie-gras/` avant de publier.
+
+À chaque ouverture, l'application installée compare sa version à `version.json` et se
+recharge seule si elle diffère : aucune réinstallation n'est nécessaire. Seule exception,
+l'icône sur iPhone, figée au moment de l'ajout à l'écran d'accueil.
 
 ## Limite
 
