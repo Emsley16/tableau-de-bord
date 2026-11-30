@@ -3,7 +3,7 @@
    Réseau d'abord : une nouvelle version publiée arrive dès la prochaine ouverture en ligne.
    Aucune donnée personnelle ne transite ici : les réglages restent sur l'appareil. */
 
-const VERSION = "2026.11.30";
+const VERSION = "2026.11.30b";
 const CACHE = "foie-gras-" + VERSION;
 const FICHIERS = [
   "./", "./index.html", "./manifest.webmanifest",
