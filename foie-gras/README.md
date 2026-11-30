@@ -28,6 +28,13 @@ tests du dossier `tests/foie-gras/` avant de publier.
 recharge seule si elle diffère : aucune réinstallation n'est nécessaire. Seule exception,
 l'icône sur iPhone, figée au moment de l'ajout à l'écran d'accueil.
 
+## Sans thermomètre
+
+À l'étape 4, le mode « Sans thermomètre » remplace la mesure par des volumes : une part
+d'eau bouillante et une part d'eau froide du robinet donnent un bain proche de 60 °C. La
+chaleur est tenue au four à 60 °C ou, hors du feu, sous des serviettes. La durée est fixe
+et la page affiche la fourchette de température à cœur attendue.
+
 ## Limite
 
 Les durées viennent d'un calcul de conduction de chaleur dans un cylindre. C'est une

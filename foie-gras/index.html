@@ -223,6 +223,9 @@ a { color: var(--accent); }
 .primary-btn { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 #install-card[hidden] { display: none; }
 #share-msg:empty { display: none; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.stack[hidden] { display: none; }
+.bath-curve { fill: none; stroke: var(--muted); stroke-width: 1.5; }
 </style>
 </head>
 <body>
@@ -277,7 +280,7 @@ a { color: var(--accent); }
     </ul>
     <h3>Le matériel</h3>
     <ul class="plain">
-      <li><span>Thermomètre à sonde. Le contrôler dans un verre d'eau et de glaçons : il doit afficher 0 °C, à 1 °C près.</span></li>
+      <li><span id="m-thermo">Thermomètre à sonde. Le contrôler dans un verre d'eau et de glaçons : il doit afficher 0 °C, à 1 °C près.</span></li>
       <li><span>Balance au dixième de gramme pour l'assaisonnement.</span></li>
       <li><span>Film alimentaire portant la mention cuisson ou micro-ondes.</span></li>
       <li><span>Faitout de <b id="m-liters">–</b> au moins, une assiette pour lester, de la ficelle, 1 kg de glaçons.</span></li>
@@ -359,6 +362,14 @@ a { color: var(--accent); }
 
   <section class="card" aria-labelledby="h-cook">
     <h2 id="h-cook"><span class="num">4</span>Cuire</h2>
+    <div class="field">
+      <span class="label" id="thermo-label">Matériel disponible</span>
+      <div class="seg" role="group" aria-labelledby="thermo-label" id="thermo-seg">
+        <button type="button" id="thermo-yes" data-thermo="1" aria-pressed="true">Avec thermomètre</button>
+        <button type="button" id="thermo-no" data-thermo="0" aria-pressed="false">Sans thermomètre</button>
+      </div>
+    </div>
+    <div class="stack" id="cook-thermo">
     <ol class="steps">
       <li><span>Chauffer <b id="t-water">–</b> dans le faitout.</span></li>
       <li><span>Y plonger <b id="t-plunge">–</b>. L'eau retombe vers <b id="t-bath1">–</b>.</span></li>
@@ -402,6 +413,38 @@ a { color: var(--accent); }
         <p class="hint">Le cœur visé reste au moins 2 °C sous le bain : plus près, l'attente s'allonge sans gain.</p>
       </div>
     </details>
+    </div>
+    <div class="stack" id="cook-nothermo" hidden>
+      <div class="field">
+        <span class="label" id="hold-label">Maintien de la chaleur</span>
+        <div class="seg" role="group" aria-labelledby="hold-label" id="hold-seg">
+          <button type="button" id="hold-four" data-hold="four" aria-pressed="true">Four à 60 °C</button>
+          <button type="button" id="hold-serviettes" data-hold="serviettes" aria-pressed="false">Hors du feu, sous serviettes</button>
+        </div>
+      </div>
+      <ol class="steps">
+        <li><span>Mesurer l'eau avec un récipient gradué ou une bouteille d'un litre. Porter <b id="n-hot1">–</b> à gros bouillons dans le faitout, puis couper le feu.</span></li>
+        <li><span>Verser aussitôt <b id="n-cold1">–</b> et remuer. Le mélange donne un bain vers <b id="n-mix">–</b>, sans rien mesurer.</span></li>
+        <li><span>Y plonger <b id="n-plunge">–</b>, puis couvrir.</span></li>
+        <li><span id="n-hold-text">–</span></li>
+        <li><span>Laisser <b id="n-dur1">–</b>, montre en main, puis passer directement au bain glacé.</span></li>
+      </ol>
+      <div class="rows">
+        <div class="row"><span class="name">Eau bouillante</span><span class="val" id="n-hot">–</span></div>
+        <div class="row"><span class="name">Eau froide du robinet</span><span class="val" id="n-cold">–</span></div>
+        <div class="row"><span class="name">Bain après immersion, estimé</span><span class="val" id="n-start">–</span></div>
+        <div class="row"><span class="name">Durée de cuisson</span><span class="val big" id="n-dur">–</span></div>
+        <div class="row"><span class="name">Cœur attendu</span><span class="val" id="n-core">–</span></div>
+        <div class="row"><span class="name">Fourchette possible</span><span class="val" id="n-range">–</span></div>
+      </div>
+      <p class="warn" id="n-warn" hidden></p>
+      <figure>
+        <svg id="chart-nt" viewBox="0 0 320 160" role="img" aria-labelledby="chart-nt-cap"></svg>
+        <figcaption id="chart-nt-cap">Température attendue au cœur du ballotin. La zone claire couvre les écarts possibles de l'eau du robinet, de l'ébullition et du maintien au chaud.</figcaption>
+      </figure>
+      <p class="hint">Calcul fait pour une eau du robinet d'hiver, vers 12 °C. Sans mesure, le bain n'est connu qu'à 3 °C près : la recette vise un peu plus chaud qu'avec une sonde, par sécurité. Le résultat reste un mi-cuit, moins régulier d'une fois sur l'autre.</p>
+      <p class="safety"><span class="tag">Sécurité</span>Les volumes et la durée remplacent le thermomètre : les respecter à la lettre. Ne pas raccourcir, ne pas soulever le couvercle pendant la cuisson.</p>
+    </div>
   </section>
 
   <section class="card" aria-labelledby="h-chill">
@@ -599,6 +642,83 @@ function isoDay(d) {
   function p(x) { return x < 10 ? "0" + x : String(x); }
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
+
+// ----- Cuisson sans thermomètre -----
+// Le bain est obtenu par mélange d'eau bouillante et d'eau froide du robinet, en volumes.
+var T_TAP = 12, T_BOIL = 99, T_ROOM = 20;   // eau froide d'hiver, eau à gros bouillons, cuisine
+var NT_BATH = 58, NT_CORE = 54;             // mêmes visées qu'avec thermomètre, avant marge de sécurité
+
+// Température à cœur, minute par minute, d'un cylindre plongé dans un bain dont la température varie
+// (différences finies, schéma explicite). bathAt(secondes) donne la température du bain.
+function simulateCore(dCm, alpha, bathAt, minutes) {
+  var R = dCm / 200, N = 30, dr = R / N, dt = 0.2 * dr * dr / alpha;
+  var T = [], i, out = [T_START], t = 0, next = 60, total = minutes * 60;
+  for (i = 0; i <= N; i++) T.push(T_START);
+  while (t < total) {
+    var U = T.slice();
+    U[0] = T[0] + 4 * alpha * dt / (dr * dr) * (T[1] - T[0]);
+    for (i = 1; i < N; i++) {
+      var r = i * dr;
+      U[i] = T[i] + alpha * dt * ((T[i + 1] - 2 * T[i] + T[i - 1]) / (dr * dr) + (T[i + 1] - T[i - 1]) / (2 * dr * r));
+    }
+    t += dt; U[N] = bathAt(t); T = U;
+    while (t >= next && out.length <= minutes) { out.push(T[0]); next += 60; }
+  }
+  while (out.length <= minutes) out.push(T[0]);
+  return out;
+}
+function mixTemp(hot, cold, tBoil, tTap) { return (hot * tBoil + cold * tTap) / (hot + cold); }
+// Volumes au demi-litre donnant le mélange le plus proche de la température voulue.
+function mixVolumes(liters, target) {
+  var best = null;
+  for (var total = liters; total <= liters + 1; total += 0.5) {
+    for (var hot = 0.5; hot < total; hot += 0.5) {
+      var cold = total - hot, temp = mixTemp(hot, cold, T_BOIL, T_TAP);
+      var err = Math.abs(temp - target) + (total - liters) * 0.3;
+      if (!best || err < best.err) best = { hot: hot, cold: cold, temp: temp, err: err };
+    }
+  }
+  return best;
+}
+// hold : "four" (faitout couvert dans un four à 60 °C) ou "serviettes" (hors du feu, emmitouflé).
+// Trois scénarios : attendu, défavorable (eau plus froide, four ou isolation moins bons, foie plus lent),
+// favorable (l'inverse). La durée est fixée sur le scénario attendu avec un foie lent, plus 10 minutes.
+function noThermoPlan(weight, dCm, liters, hold) {
+  var kg = weight / 1000, Cf = kg * CP_FOIE;
+  // Hors du feu, le bain refroidit : on part d'autant plus chaud que le ballotin est épais (cuisson plus longue).
+  var startAim = NT_BATH + (hold === "four" ? 3 : 6 + 2 * Math.max(0, dCm - 5));
+  var targetMix = startAim + Cf * (startAim - T_START) / (liters * 4.18);
+  var v = mixVolumes(liters, targetMix), total = v.hot + v.cold, Cw = total * 4.18;
+  var scale = Math.pow(total / 8, 2 / 3), C = (Cw + Cf) * 1000;
+  function bath(tBoil, tTap, env, G) {
+    var start = (Cw * mixTemp(v.hot, v.cold, tBoil, tTap) + Cf * T_START) / (Cw + Cf);
+    var f = function (sec) { return env + (start - env) * Math.exp(-G * scale * sec / C); };
+    f.start = start;
+    return f;
+  }
+  var S = hold === "four"
+    ? { nom: bath(T_BOIL, T_TAP, 60, 2.7), lo: bath(97, 8, 52, 2.7), hi: bath(100, 16, 68, 2.7) }
+    : { nom: bath(T_BOIL, T_TAP, T_ROOM, 1.5), lo: bath(97, 8, T_ROOM - 2, 2.5), hi: bath(100, 16, T_ROOM + 2, 1.0) };
+  var slow = simulateCore(dCm, ALPHA_SLOW, S.nom, 150), reach = -1, peak = 0, i;
+  for (i = 0; i < slow.length; i++) {
+    if (slow[i] >= NT_CORE) { reach = i; break; }
+    if (slow[i] > slow[peak]) peak = i;
+  }
+  var reached = reach >= 0;
+  var duration = Math.min(120, Math.max(30, Math.ceil(((reached ? reach : peak) + (reached ? 10 : 0)) / 5) * 5));
+  var span = duration + 10;
+  var nom = simulateCore(dCm, ALPHA_MID, S.nom, span);
+  var lo = simulateCore(dCm, ALPHA_SLOW, S.lo, span);
+  var hi = simulateCore(dCm, ALPHA_FAST, S.hi, span);
+  var bathSeries = [];
+  for (i = 0; i <= span; i++) bathSeries.push(S.nom(i * 60));
+  return {
+    hot: v.hot, cold: v.cold, total: total, mix: v.temp,
+    start: S.nom.start, startMax: S.hi.start, reached: reached,
+    duration: duration, coreNom: nom[duration], coreMin: lo[duration], coreMax: hi[duration],
+    series: { nom: nom, lo: lo, hi: hi, bath: bathSeries }
+  };
+}
 /*CALC-END*/
 
 function defaultMealDate() {
@@ -608,9 +728,9 @@ function defaultMealDate() {
   return isoDay(eve);
 }
 
-var state = { weight: 500, salt: 12, n: 1, d: 6, auto: true, tBath: 58, tCore: 54, meal: defaultMealDate() };
+var state = { weight: 500, salt: 12, n: 1, d: 6, auto: true, tBath: 58, tCore: 54, meal: defaultMealDate(), thermo: true, hold: "four" };
 var STORE_KEY = "foie-gras-ballotin";
-var APP_VERSION = "2026.11.30c";   // à tenir identique à version.json
+var APP_VERSION = "2026.11.30d";   // à tenir identique à version.json
 
 function loadState() {
   try {
@@ -625,6 +745,8 @@ function loadState() {
     if (saved.tBath >= 56 && saved.tBath <= 60) state.tBath = Math.round(saved.tBath);
     if (saved.tCore >= 52 && saved.tCore <= 58) state.tCore = Math.round(saved.tCore);
     if (parseDay(saved.meal)) state.meal = saved.meal;
+    if (typeof saved.thermo === "boolean") state.thermo = saved.thermo;
+    if (saved.hold === "four" || saved.hold === "serviettes") state.hold = saved.hold;
   } catch (e) { /* stockage indisponible : on garde les valeurs par défaut */ }
 }
 function saveState() {
@@ -642,43 +764,62 @@ function fmtDayShort(d) {
   return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
 }
 
-function drawChart(r) {
+// Tracé commun. o : svg, tMax (min), yMax, mid/lo/hi/bath (tableaux de [minute, température]),
+// mark (minute repère), markTemp, markLabel, bathLabel, target et targetLabel (facultatifs).
+function drawSeries(o) {
   var W = 320, H = 160, L = 30, R = 10, T = 12, B = 24;
-  var tMax = r.late + 10;
-  var yMax = state.tBath + 4;
-  function x(min) { return L + (W - L - R) * min / tMax; }
-  function y(temp) { return H - B - (H - T - B) * temp / yMax; }
-  function path(alpha) {
-    var pts = [];
-    for (var i = 0; i <= 80; i++) {
-      var m = tMax * i / 80;
-      pts.push(x(m).toFixed(1) + "," + y(coreTempAt(m, state.d, state.tBath, alpha)).toFixed(1));
-    }
-    return pts;
-  }
-  var fast = path(ALPHA_FAST), slow = path(ALPHA_SLOW), mid = path(ALPHA_MID);
-  var band = "M" + fast.join(" L") + " L" + slow.slice().reverse().join(" L") + " Z";
+  function x(min) { return L + (W - L - R) * min / o.tMax; }
+  function y(temp) { return H - B - (H - T - B) * temp / o.yMax; }
+  function pts(a) { return a.map(function (p) { return x(p[0]).toFixed(1) + "," + y(p[1]).toFixed(1); }); }
   var out = "";
   [20, 40].forEach(function (t) {
     out += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '"/>';
     out += '<text class="axis-text" x="' + (L - 5) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + t + '°</text>';
   });
   out += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '"/>';
-  for (var m = 15; m < tMax; m += 15) {
+  for (var m = 15; m < o.tMax; m += 15) {
     out += '<line class="grid" x1="' + x(m) + '" x2="' + x(m) + '" y1="' + y(0) + '" y2="' + (y(0) + 4) + '"/>';
   }
-  out += '<line class="bath-line" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(state.tBath) + '" y2="' + y(state.tBath) + '"/>';
-  out += '<text class="axis-text" x="' + (L + 4) + '" y="' + (y(state.tBath) - 4) + '">bain ' + state.tBath + ' °C</text>';
-  out += '<line class="target-line" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(state.tCore) + '" y2="' + y(state.tCore) + '"/>';
-  out += '<text class="label-strong" x="' + (L + 4) + '" y="' + (y(state.tCore) + 13) + '">cœur visé ' + state.tCore + ' °C</text>';
-  out += '<path class="band" d="' + band + '"/>';
-  out += '<polyline class="curve" points="' + mid.join(" ") + '"/>';
-  var px = x(r.probable), py = y(coreTempAt(r.probable, state.d, state.tBath, ALPHA_MID));
+  out += '<polyline class="bath-curve" points="' + pts(o.bath).join(" ") + '"/>';
+  out += '<text class="axis-text" x="' + (L + 4) + '" y="' + (y(o.bath[0][1]) - 4) + '">' + o.bathLabel + '</text>';
+  if (o.targetLabel) {
+    out += '<line class="target-line" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(o.target) + '" y2="' + y(o.target) + '"/>';
+    out += '<text class="label-strong" x="' + (L + 4) + '" y="' + (y(o.target) + 13) + '">' + o.targetLabel + '</text>';
+  }
+  out += '<path class="band" d="M' + pts(o.hi).join(" L") + " L" + pts(o.lo).reverse().join(" L") + ' Z"/>';
+  out += '<polyline class="curve" points="' + pts(o.mid).join(" ") + '"/>';
+  var px = x(o.mark), py = y(o.markTemp);
   out += '<line class="grid" x1="' + px + '" x2="' + px + '" y1="' + py + '" y2="' + y(0) + '"/>';
   out += '<circle class="dot" cx="' + px + '" cy="' + py + '" r="5"/>';
   out += '<text class="axis-text" x="' + L + '" y="' + (H - 6) + '">0</text>';
-  out += '<text class="label-strong" x="' + px + '" y="' + (H - 6) + '" text-anchor="middle">' + fmtDuration(r.probable) + '</text>';
-  $("chart").innerHTML = out;
+  out += '<text class="label-strong" x="' + px + '" y="' + (H - 6) + '" text-anchor="middle">' + o.markLabel + '</text>';
+  o.svg.innerHTML = out;
+}
+
+function drawChart(r) {
+  var tMax = r.late + 10;
+  function serie(alpha) {
+    var a = [];
+    for (var i = 0; i <= 80; i++) { var m = tMax * i / 80; a.push([m, coreTempAt(m, state.d, state.tBath, alpha)]); }
+    return a;
+  }
+  drawSeries({
+    svg: $("chart"), tMax: tMax, yMax: state.tBath + 4,
+    mid: serie(ALPHA_MID), hi: serie(ALPHA_FAST), lo: serie(ALPHA_SLOW),
+    bath: [[0, state.tBath], [tMax, state.tBath]], bathLabel: "bain " + state.tBath + " °C",
+    target: state.tCore, targetLabel: "cœur visé " + state.tCore + " °C",
+    mark: r.probable, markTemp: coreTempAt(r.probable, state.d, state.tBath, ALPHA_MID), markLabel: fmtDuration(r.probable)
+  });
+}
+
+function drawNoThermoChart(nt) {
+  function serie(a) { return a.map(function (v, i) { return [i, v]; }); }
+  drawSeries({
+    svg: $("chart-nt"), tMax: nt.duration + 10, yMax: Math.max(nt.startMax, nt.series.bath[0]) + 5,
+    mid: serie(nt.series.nom), hi: serie(nt.series.hi), lo: serie(nt.series.lo),
+    bath: serie(nt.series.bath), bathLabel: "bain attendu",
+    mark: nt.duration, markTemp: nt.coreNom, markLabel: fmtDuration(nt.duration)
+  });
 }
 
 function renderPlan() {
@@ -700,6 +841,9 @@ function render() {
     state.n = shape.n; state.d = shape.d;
   }
   var r = compute(state);
+  var nt = state.thermo ? null : noThermoPlan(state.weight, state.d, r.liters, state.hold);
+  var chill = nt ? chillMinutes(state.d, Math.ceil(nt.startMax)) : r.chill;
+  function litres(v) { return fr(v, v % 1 ? 1 : 0) + " L"; }
   var many = state.n > 1;
   var dTxt = fr(state.d, state.d % 1 ? 1 : 0);
   var bathTxt = state.tBath + " °C";
@@ -707,13 +851,16 @@ function render() {
   $("weight-range").value = Math.min(1500, Math.max(200, state.weight));
   if (document.activeElement !== $("weight")) $("weight").value = state.weight;
 
-  $("sum-time").textContent = fmtDuration(r.probable);
-  $("sum-bath").textContent = "bain à " + bathTxt;
+  $("sum-time").textContent = fmtDuration(nt ? nt.duration : r.probable);
+  $("sum-bath").textContent = nt ? "sans thermomètre" : "bain à " + bathTxt;
   $("sum-shape").textContent = "Ø " + dTxt + " cm";
   $("sum-length").textContent = state.n + (many ? " ballotins de " : " ballotin de ") + Math.round(r.length) + " cm";
   $("sum-parts").textContent = r.partsMin === r.partsMax ? String(r.partsMin) : r.partsMin + " à " + r.partsMax;
 
-  $("m-liters").textContent = r.liters + " L";
+  $("m-liters").textContent = nt ? litres(nt.total) + " d'eau" : r.liters + " L";
+  $("m-thermo").textContent = nt
+    ? "Un récipient gradué ou une bouteille d'un litre pour mesurer l'eau, et une montre. Pas de thermomètre : les volumes et la durée de l'étape 4 le remplacent."
+    : "Thermomètre à sonde. Le contrôler dans un verre d'eau et de glaçons : il doit afficher 0 °C, à 1 °C près.";
 
   $("q-salt").textContent = fr(r.salt, 1) + " g";
   $("q-pepper").textContent = fr(r.pepper, 1) + " g";
@@ -757,8 +904,43 @@ function render() {
   $("tc-out").textContent = state.tCore + " °C";
 
   $("t-chill-what").textContent = many ? "les ballotins" : "le ballotin";
-  $("t-chill").textContent = fmtDuration(r.chill);
-  $("c-chill").textContent = fmtDuration(r.chill);
+  $("t-chill").textContent = fmtDuration(chill);
+  $("c-chill").textContent = fmtDuration(chill);
+
+  // Étape 4 : bloc affiché selon le matériel disponible
+  $("cook-thermo").hidden = !!nt;
+  $("cook-nothermo").hidden = !nt;
+  $("thermo-yes").setAttribute("aria-pressed", String(state.thermo));
+  $("thermo-no").setAttribute("aria-pressed", String(!state.thermo));
+  $("hold-four").setAttribute("aria-pressed", String(state.hold === "four"));
+  $("hold-serviettes").setAttribute("aria-pressed", String(state.hold === "serviettes"));
+  if (nt) {
+    $("n-hot1").textContent = litres(nt.hot) + " d'eau";
+    $("n-cold1").textContent = litres(nt.cold) + " d'eau froide du robinet";
+    $("n-mix").textContent = Math.round(nt.mix) + " °C";
+    $("n-plunge").textContent = many
+      ? "les " + state.n + " ballotins tout juste sortis du réfrigérateur, lestés d'une assiette"
+      : "le ballotin tout juste sorti du réfrigérateur, lesté d'une assiette";
+    $("n-hold-text").textContent = state.hold === "four"
+      ? "Glisser le faitout couvert dans le four préchauffé à 60 °C. Si le four ne descend pas à 60 °C, choisir « Hors du feu »."
+      : "Poser le faitout couvert sur un dessous-de-plat, loin de la plaque, et l'emmitoufler dans deux serviettes épaisses ou une couverture, à l'abri des courants d'air.";
+    $("n-dur1").textContent = fmtDuration(nt.duration);
+    $("n-hot").textContent = litres(nt.hot);
+    $("n-cold").textContent = litres(nt.cold);
+    $("n-start").textContent = "≈ " + Math.round(nt.start) + " °C";
+    $("n-dur").textContent = fmtDuration(nt.duration);
+    $("n-core").textContent = "≈ " + Math.round(nt.coreNom) + " °C";
+    $("n-range").textContent = Math.round(nt.coreMin) + " à " + Math.round(nt.coreMax) + " °C";
+    var ntWarn = "";
+    if (!nt.reached || nt.coreMin < 50) {
+      ntWarn = state.hold === "serviettes"
+        ? "Hors du feu, le bain refroidit pendant la cuisson : avec ce diamètre, le cœur risque de rester trop froid. Réduire le diamètre à l'étape 3 ou cuire au four."
+        : "Avec ce diamètre, le cœur risque de rester trop froid. Réduire le diamètre à l'étape 3.";
+    }
+    $("n-warn").hidden = !ntWarn;
+    $("n-warn").textContent = ntWarn;
+    drawNoThermoChart(nt);
+  }
 
   drawChart(r);
   renderPlan();
@@ -794,6 +976,14 @@ $("diam-seg").addEventListener("click", function (e) {
 $("n-minus").addEventListener("click", function () { state.n = Math.max(1, state.n - 1); state.auto = false; render(); });
 $("n-plus").addEventListener("click", function () { state.n = Math.min(4, state.n + 1); state.auto = false; render(); });
 $("auto-btn").addEventListener("click", function () { state.auto = true; render(); });
+$("thermo-seg").addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  state.thermo = b.dataset.thermo === "1"; render();
+});
+$("hold-seg").addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  state.hold = b.dataset.hold; render();
+});
 $("tb-minus").addEventListener("click", function () { state.tBath = Math.max(56, state.tBath - 1); render(); });
 $("tb-plus").addEventListener("click", function () { state.tBath = Math.min(60, state.tBath + 1); render(); });
 $("tc-minus").addEventListener("click", function () { state.tCore = Math.max(52, state.tCore - 1); render(); });

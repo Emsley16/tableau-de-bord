@@ -90,6 +90,34 @@ server.listen(0, async () => {
   const msg = await page.evaluate(() => document.getElementById("share-msg").textContent);
   ok("partage : le lien affiché est celui du dossier", msg.indexOf(PREFIX + "/foie-gras/") > 0, msg);
 
+  // Mode sans thermomètre : bascule, valeurs, mémorisation
+  await page.fill("#weight", "500");
+  await page.click("#auto-btn").catch(() => {});
+  await page.click("#thermo-no");
+  const lire = () => page.evaluate(() => {
+    const t = id => document.getElementById(id).textContent;
+    const visibles = Array.from(document.querySelectorAll("#cook-nothermo [id]")).filter(e => e.children.length === 0 && e.textContent.trim() === "–" && !e.hidden).map(e => e.id);
+    return { avec: document.getElementById("cook-thermo").hidden, sans: document.getElementById("cook-nothermo").hidden,
+      hot: t("n-hot"), cold: t("n-cold"), dur: t("n-dur"), core: t("n-core"), range: t("n-range"), sum: t("sum-time"), sub: t("sum-bath"),
+      materiel: t("m-thermo"), courbe: document.getElementById("chart-nt").children.length, vides: visibles, chill: t("c-chill"),
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+  });
+  let nt = await lire();
+  ok("sans thermomètre : le bon bloc est affiché", nt.avec === true && nt.sans === false);
+  ok("sans thermomètre : volumes, durée, cœur renseignés", nt.hot === "5 L" && nt.cold === "3,5 L" && nt.dur === "1 h 20" && /≈ 5\d °C/.test(nt.core) && /^5\d à 6\d °C$/.test(nt.range), JSON.stringify(nt));
+  ok("sans thermomètre : résumé et matériel adaptés", nt.sum === "1 h 20" && nt.sub === "sans thermomètre" && nt.materiel.indexOf("Pas de thermomètre") > 0);
+  ok("sans thermomètre : courbe tracée, aucun champ vide, pas de débordement", nt.courbe > 5 && nt.vides.length === 0 && !nt.overflow, JSON.stringify(nt.vides));
+  await page.click("#hold-serviettes");
+  const sv = await lire();
+  ok("hors du feu : volumes et durée recalculés", sv.hot === "5,5 L" && sv.cold === "3 L" && sv.dur === "1 h 15", JSON.stringify({ hot: sv.hot, cold: sv.cold, dur: sv.dur }));
+  if (process.argv[4]) await page.locator("#h-cook").scrollIntoViewIfNeeded(), await page.screenshot({ path: process.argv[4], fullPage: true });
+  await page.reload({ waitUntil: "load" });
+  const mem = await lire();
+  ok("sans thermomètre : choix mémorisés après rechargement", mem.sans === false && mem.dur === "1 h 15");
+  await page.click("#thermo-yes");
+  const back = await page.evaluate(() => ({ avec: document.getElementById("cook-thermo").hidden, sum: document.getElementById("sum-time").textContent, sub: document.getElementById("sum-bath").textContent }));
+  ok("retour au mode avec thermomètre", back.avec === false && back.sum === "1 h 10" && back.sub === "bain à 58 °C", JSON.stringify(back));
+
   // Mise à jour automatique : version.json identique à la version de la page, puis publication simulée
   const ver = await page.evaluate(async () => ({ page: APP_VERSION, fichier: (await (await fetch("version.json", { cache: "no-store" })).json()).version, pied: document.getElementById("app-version").textContent }));
   ok("version.json identique à la version de la page", ver.page === ver.fichier && ver.pied === "Version " + ver.page, JSON.stringify(ver));

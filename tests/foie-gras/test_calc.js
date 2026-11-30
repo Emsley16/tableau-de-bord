@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const html = fs.readFileSync(process.argv[2] || path.join(__dirname, "..", "..", "foie-gras", "index.html"), "utf8");
 const src = html.split("/*CALC-START*/")[1].split("/*CALC-END*/")[0];
-const api = new Function(src + "; return {besselJ1, thetaCenter, fourierFor, minutesToReach, cookMinutes, chillMinutes, coreTempAt, ballotinLength, autoShape, compute, fmtDuration, planDates, isoDay, SERIES_COEF};")();
+const api = new Function(src + "; return {besselJ1, thetaCenter, fourierFor, minutesToReach, cookMinutes, chillMinutes, coreTempAt, ballotinLength, autoShape, compute, fmtDuration, planDates, isoDay, simulateCore, mixTemp, mixVolumes, noThermoPlan, SERIES_COEF};")();
 
 let fail = 0;
 function check(name, got, want, tol) {
@@ -65,6 +65,27 @@ same("limite (changement d'année)", api.isoDay(p.limit), "2027-01-05");
 p = api.planDates("2027-03-29"); // passage à l'heure d'été le 28 mars 2027
 same("cuisson (heure d'été)", api.isoDay(p.cook), "2027-03-26");
 same("date invalide", api.planDates("n'importe quoi"), null);
+
+// Sans thermomètre : la simulation à bain variable retrouve la formule quand le bain est constant
+for (const d of [5, 6, 7]) {
+  const sim = api.simulateCore(d, 1.1e-7, () => 58, 70);
+  check("simulation à bain constant vs formule Ø" + d + " à 40 min", sim[40], api.coreTempAt(40, d, 58, 1.1e-7), 0.3);
+  check("simulation à bain constant vs formule Ø" + d + " à 70 min", sim[70], api.coreTempAt(70, d, 58, 1.1e-7), 0.3);
+}
+check("mélange 1 L bouillant + 1 L froid", api.mixTemp(1, 1, 99, 12), 55.5, 1e-9);
+console.log("\nSans thermomètre | poids | Ø | eau bouillante + froide | mélange | bain | durée | cœur attendu [fourchette]");
+for (const hold of ["four", "serviettes"]) for (const w of [200, 300, 400, 500, 600, 700, 800, 1000, 1500, 2000]) {
+  const sh = api.autoShape(w);
+  const r0 = api.compute({ weight: w, salt: 12, n: sh.n, d: sh.d, tBath: 58, tCore: 54 });
+  const p = api.noThermoPlan(w, sh.d, r0.liters, hold);
+  console.log([hold, w + " g", "Ø" + sh.d, p.hot + " + " + p.cold + " L", p.mix.toFixed(1), p.start.toFixed(1), p.duration + " min",
+    p.coreNom.toFixed(1) + " [" + p.coreMin.toFixed(1) + " – " + p.coreMax.toFixed(1) + "]"].join(" | "));
+  const okVol = p.hot + p.cold >= r0.liters && p.hot + p.cold <= r0.liters + 1 && (p.hot * 2) % 1 === 0 && (p.cold * 2) % 1 === 0;
+  const okDur = p.duration % 5 === 0 && p.duration >= 30 && p.duration <= 120;
+  const okOrder = p.coreMin < p.coreNom && p.coreNom < p.coreMax;
+  const okCore = p.reached && p.coreNom >= 55 && p.coreNom <= 60 && p.coreMax <= 64 && p.coreMin >= (hold === "four" ? 52 : 50);
+  if (!(okVol && okDur && okOrder && okCore)) { fail++; console.log("FAIL plan sans thermomètre", hold, w, JSON.stringify({ okVol, okDur, okOrder, okCore })); }
+}
 
 // Tableau de résultats (proposition automatique)
 console.log("\npoids | n × Ø | long. | 1re mesure / probable / limite | bain glacé | eau, préchauffe | sel poivre sucre alcool | parts");
