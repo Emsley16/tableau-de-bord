@@ -580,7 +580,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
     <span class="mini" style="flex:0 0 auto;align-self:center;margin:0">L/min</span>
   </div>
   <span class="mini">Oxygène que reçoit la victime au moment où vous relevez la SpO₂, que vous l'ayez posé ou qu'il soit déjà en place (oxygène à domicile). Sans dispositif, la mesure est annoncée en air ambiant ; avec, l'annonce dira « saturée à 92 % sous 9 litres au masque à haute concentration ».</span>
-  <span class="mini">PAM : pression artérielle moyenne, calculée seule à partir des deux tensions — (systolique + 2 × diastolique) / 3. En dessous de 60 chez l'adulte, le programme la signale comme signe de détresse circulatoire et propose le classement UA.</span>
+  <span class="mini">PAM : pression artérielle moyenne, calculée seule à partir des deux tensions — (systolique + 2 × diastolique) / 3. En dessous de 65 chez l'adulte, le programme la signale comme signe de détresse circulatoire et propose le classement UA.</span>
   <span class="mini">Le curseur passe seul au champ suivant dès que la valeur est complète.</span>
 
   <div class="f"><span class="gl">Glasgow <b id="gcs" style="color:var(--acc);font-size:15px;margin-left:6px">—</b> <i class="q x" id="q-gcs" style="font-style:normal;margin-left:6px">—</i></span>
@@ -1385,7 +1385,7 @@ function pamVal(){
   return s>0&&d>0?Math.round((s+2*d)/3):null;
 }
 // En dessous de ce seuil, chez l'adulte, la PAM compte comme signe de détresse circulatoire (classement UA proposé)
-const PAM_UA=60;
+const PAM_UA=65;
 function pamBasse(){const p=pamVal();return p!==null&&p<PAM_UA&&!estPedia();}
 function majPam(){
   const e=$("#pam"),q=$("#q-pam"),p=pamVal();
@@ -3420,7 +3420,7 @@ function buildCodis(){
 
 /* ════════ DÉTECTION DES SIGNES DE DÉTRESSE ════════ */
 // Seuils PSE : SpO2 < 94 % (< 89 % insuffisant respiratoire), FC > 120 ou < 40,
-// PAS < 90, recoloration > 2 s. S'y ajoute, à la demande de l'utilisateur, la PAM < 60.
+// PAS < 90, recoloration > 2 s. S'y ajoute, à la demande de l'utilisateur, la PAM < 65 (seuil retenu pour l'état de choc).
 // Aide à la décision, jamais une décision automatique.
 function detresses(){
   const ped=estPedia(),R=[],C=[],N=[];
