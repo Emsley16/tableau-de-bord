@@ -602,8 +602,8 @@ with sync_playwright() as pw:
                         "Reconnaissance (routier) = Poursuivons reconnaissance", "Actions en cours (routier) = Prise en charge victime(s)",
                         "Actions déjà réalisées (routier) = Sécurisation du site, Sécurisation du véhicule",
                         "Cinétique observée = Véhicule très déformé, Pas de ceinture"])
-    verifier("Accident de la route dicté : collision et cinétique non dictées sont signalées à vérifier",
-             "Collision ou cinétique non dictée : le secours routier part avec « frontale » et « forte »" in route[1], True)
+    verifier("Accident de la route dicté : collision et cinétique non dictées sont signalées, et resteront vides",
+             "Collision ou cinétique non dictée : la case reste vide et ne sera pas dite dans le message" in route[1], True)
     pd.evaluate("dicReporter()")
     verifier("Report : le programme est passé en secours routier, les cases du routier sont remplies",
              pd.evaluate("[S.type,motif,one('titrec'),one('vsit'),multi('actR').join('+'),multi('actRf').join('+'),multi('recoR').join(''),one('ctxlieu'),multi('h_cin').join('+'),raw('vehicA'),raw('antag')]"),
@@ -611,16 +611,29 @@ with sync_playwright() as pw:
               "déformation importante du véhicule+absence de ceinture", "un véhicule léger", "un poids lourd"])
     pd.locator(".carte[data-e=ambiance]").click()
     amb = pd.input_value("#out")
-    verifier("Report : le message d'ambiance routier se construit sans ressaisie",
-             [x in amb for x in ("Je demande : SMUR et VSR", "Accident à forte cinétique", "sur la commune de Châteaubernard",
-                                 "un accident de la circulation hors agglomération mettant en cause un véhicule léger dans une collision frontale contre un poids lourd",
-                                 "La victime est incarcérée", "Bilan humain provisoire : 1 victime UA", "Sécurisation du site et sécurisation du véhicule réalisées",
-                                 "Poursuivons reconnaissance", "Nous sommes en cours de prise en charge de la victime")], [True] * 9)
+    verifier("Report : le message d'ambiance routier se construit sans ressaisie ; collision et cinétique non dictées n'y figurent pas",
+             [x in amb for x in ("Je demande : SMUR et VSR", "sur la commune de Châteaubernard",
+                                 "un accident de la circulation hors agglomération mettant en cause un véhicule léger dans une collision contre un poids lourd. La victime est incarcérée",
+                                 "Bilan humain provisoire : 1 victime UA", "Sécurisation du site et sécurisation du véhicule réalisées",
+                                 "Poursuivons reconnaissance", "Nous sommes en cours de prise en charge de la victime")]
+             + ["cinétique" in amb, "frontale" in amb, "\n\n" in amb, pd.evaluate("raw('collision')+'|'+raw('cinetique')")],
+             [True] * 7 + [False, False, False, "|"])
+    verifier("Contrôle du message : collision et cinétique manquantes sont rappelées",
+             [x in pd.locator("#wC").inner_text() for x in ("Collision non renseignée.", "Cinétique non renseignée")], [True, True])
     pd.locator("#aHome").click()
     suite = pd.evaluate(lire, {"cases": {"accident_route": True, "fc": 120, "collision": "latérale", "cinetique": "moyenne"}, "doutes": [], "non_classe": []})
     verifier("Deuxième dictée, déjà en secours routier : la bascule n'est plus proposée, les nouvelles valeurs complètent",
              suite[0], ["Collision = latérale", "Cinétique = moyenne", "Fréquence cardiaque = 120 par minute"])
     pd.evaluate("dicReporter()")
+    pd.locator(".carte[data-e=ambiance]").click()
+    amb2 = pd.input_value("#out")
+    verifier("Deuxième dictée : collision et cinétique dictées sont dites, à la radio comme à l'écrit",
+             ["Accident à moyenne cinétique" in amb2, "dans une collision latérale contre un poids lourd" in amb2,
+              "Collision non renseignée" in pd.locator("#wC").inner_text(),
+              "un accident de la circulation à moyenne cinétique, hors agglomération, mettant en cause un véhicule léger dans une collision latérale contre un poids lourd"
+              in pd.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()")],
+             [True, True, False, True])
+    pd.locator("#aHome").click()
     verifier("Deuxième dictée : ce qui avait été dicté avant est conservé",
              pd.evaluate("[S.type,raw('collision'),raw('cinetique'),raw('fc'),raw('age'),one('vsit'),raw('vehicA')]"),
              ["ROUTIER", "latérale", "moyenne", "120", "40", "incarcérée", "un véhicule léger"])
@@ -629,6 +642,12 @@ with sync_playwright() as pw:
     verifier("Nature « Accident de la route » sans autre précision : la bascule est proposée quand même",
              seule[0], ["Type d'intervention = Secours routier (accident de la route)", "Nature = Accident de la route"])
     pd.evaluate("dicProp=null;dicAfficher();applyType('SAP',true);reinitialiser();rendre()")
+    # saisie à la main : en passant en routier, rien n'est choisi d'office pour la collision ni la cinétique
+    pd.locator("#typeSeg button[data-t=ROUTIER]").click()
+    verifier("Routier à la main : collision et cinétique vides d'office, avec une ligne « à choisir »",
+             pd.evaluate("[raw('collision'),raw('cinetique'),document.getElementById('collision').selectedOptions[0].textContent,document.getElementById('cinetique').selectedOptions[0].textContent]"),
+             ["", "", "Collision : à choisir", "Cinétique : à choisir"])
+    pd.evaluate("applyType('SAP',true);reinitialiser();rendre()")
     verifier("Dictée : aucune erreur JavaScript", json.dumps(ed), "[]")
     pd.close()
 

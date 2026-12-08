@@ -1004,7 +1004,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.08e";
+const VERSION="2026.12.08f";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -2579,8 +2579,8 @@ function dicLire(rep,C){
   // accident de la route dicté : le programme propose de passer en secours routier ; sinon il reste comme il est
   const rt=dicRoute(cases),bascule=rt&&S.type!=="ROUTIER";
   cases.accident_route=bascule?true:null;
-  if(bascule&&(cases.collision==null||cases.cinetique==null))
-    doutes.push("Collision ou cinétique non dictée : le secours routier part avec « "+raw("collision")+" » et « "+raw("cinetique")+" », à vérifier dans l'ambiance");
+  if(rt&&((cases.collision==null&&!raw("collision"))||(cases.cinetique==null&&!raw("cinetique"))))
+    doutes.push("Collision ou cinétique non dictée : la case reste vide et ne sera pas dite dans le message");
   C=C.map(c=>c.k==="lieu"?Object.assign({},c,{v:(rt?CTX_R:CTX_SAP).map(x=>x[1])}):c);
   C.forEach(c=>{
     const v=cases[c.k];if(v==null||v===""||(Array.isArray(v)&&!v.length))return;
@@ -2798,9 +2798,10 @@ function buildCodisForms(){
   $("#charg").outerHTML=chipsHTML("charg",[["Chargement intact","intact"],["Chargement endommagé","endommage"]],"one");
   $("#chargRisk").outerHTML=chipsHTML("chargRisk",[["Risques particuliers liés au chargement","1"]],"multi");
   $("#chargRisk").style.marginTop="6px";
-  $("#collision").innerHTML=COLLISIONS.map(c=>'<option value="'+c.v+'">'+(c.l||cap(c.v))+'</option>').join("");
-  $("#cinetique").innerHTML=CINETIQUES.map(c=>'<option value="'+c+'">cinétique '+c+'</option>').join("");
-  $("#collision").value="frontale";$("#cinetique").value="forte";
+  // rien de choisi d'office : une collision ou une cinétique que personne n'a constatée ne doit pas partir dans un message
+  $("#collision").innerHTML='<option value="">Collision : à choisir</option>'+COLLISIONS.map(c=>'<option value="'+c.v+'">'+(c.l||cap(c.v))+'</option>').join("");
+  $("#cinetique").innerHTML='<option value="">Cinétique : à choisir</option>'+CINETIQUES.map(c=>'<option value="'+c+'">cinétique '+c+'</option>').join("");
+  $("#collision").value="";$("#cinetique").value="";
   $("#vgrid").innerHTML=VEHICULES.map(v=>'<button type="button" class="vtile" data-veh="'+v.id+'">'+v.svg+'<span>'+v.lab+'</span></button>').join("");
   $("#surlieux").outerHTML=chipsHTML("surlieux",SERVICES,"multi");
   $("#finInter").outerHTML=chipsHTML("finInter",FIN_INTER,"one");
@@ -3142,10 +3143,11 @@ function buildRadioSAP(){
 function buildRadioR(){
   let veh=lc(raw("vehicA"));if(!veh)veh="[véhicule mis en cause]";
   if(one("energ"))veh+=" "+one("energ");
-  const col=COLLISIONS.find(c=>c.v===raw("collision"))||COLLISIONS[0];
-  const ant=lc(raw("antag")),cin=raw("cinetique")||"forte";
-  const colTxt=col.antag?"dans une collision "+col.v+" à "+cin+" cinétique"+(ant?" contre "+ant:""):
-    col.t?col.t+", à "+cin+" cinétique":col.v+" à "+cin+" cinétique";
+  const col=COLLISIONS.find(c=>c.v===raw("collision"));
+  const ant=lc(raw("antag")),cin=raw("cinetique"),aCin=cin?" à "+cin+" cinétique":"";
+  const colTxt=!col?(ant?"dans une collision"+aCin+" contre "+ant:aCin.trim())
+    :col.antag?"dans une collision "+col.v+aCin+(ant?" contre "+ant:""):
+    col.t?col.t+(cin?","+aCin:""):col.v+aCin;
   let ch="";
   if(one("charg")==="intact")ch="Chargement intact";
   else if(one("charg")==="endommage")ch="Chargement endommagé";
@@ -3158,7 +3160,7 @@ function buildRadioR(){
   const prov=S.msg==="cr"?"définitif":"provisoire";
   // accidentTxt() : même formulation, avec le contexte et sa précision lorsqu'ils sont renseignés
   const amb=S.msg!=="cr",sit=situationTxt();
-  const L=[codisTete()].concat(amb?[demandeRadio(),cinetiqueLigne()]:[],[lieuRadio(),
+  const L=[codisTete()].concat(amb?[demandeRadio()].concat(cinetiqueLigne()||[]):[],[lieuRadio(),
     "Nous sommes confrontés à "+accidentTxt(amb)+(sit?". "+sit:"")]);
   if(acrRoutier())L.push(acrRoutier());
   if(ch)L.push(ch);
@@ -3182,6 +3184,8 @@ function analyseRadio(){
       W.push(["am","<b>Victime incarcérée sans VSR demandé.</b> Cohérence à vérifier."]);
     const col=COLLISIONS.find(c=>c.v===raw("collision"));
     if(col&&col.antag&&!raw("antag"))W.push(["am","Collision "+col.v+" : préciser l'antagoniste."]);
+    if(!col)W.push(["am","Collision non renseignée."]);
+    if(!raw("cinetique"))W.push(["am","Cinétique non renseignée : elle fait comprendre l'urgence à l'opérateur."]);
     if(!raw("vehicA"))W.push(["am","Véhicule mis en cause non renseigné."]);
     if(!multi("actR").length)W.push(["am","<b>Aucune action dans le « je fais ».</b>"]);
     if(S.msg==="cr"&&V.some(v=>!(v.age||"").trim()))W.push(["am","Âge manquant sur une victime : sexe, âge, état attendus."]);
@@ -3397,16 +3401,17 @@ function buildCrSAP(){
 function accidentTxt(sansCin){
   let veh=lc(raw("vehicA"));if(!veh)veh="[véhicule mis en cause]";
   if(one("energ"))veh+=" "+one("energ");
-  const col=COLLISIONS.find(c=>c.v===raw("collision"))||COLLISIONS[0];
-  const ant=lc(raw("antag")),cin=raw("cinetique")||"forte";
+  const col=COLLISIONS.find(c=>c.v===raw("collision"));
+  const ant=lc(raw("antag")),cin=raw("cinetique");
   // La cinétique n'est plus noyée dans la collision : à la radio elle a sa ligne après la demande (sansCin),
   // partout ailleurs elle suit immédiatement « accident de la circulation ».
-  const colTxt=col.antag?"dans une collision "+col.v+(ant?" contre "+ant:""):col.t?col.t:col.v;
+  // Une collision ou une cinétique non renseignée n'est pas dite.
+  const colTxt=!col?(ant?"dans une collision contre "+ant:""):col.antag?"dans une collision "+col.v+(ant?" contre "+ant:""):col.t?col.t:col.v;
   const ctx=one("ctxlieu"),det=raw("ctxdet");
-  const tete=sansCin?"":" à "+cin+" cinétique";
-  return"un accident de la circulation"+tete+(ctx?(tete?", "+ctx+", ":" "+ctx+" "):" ")+"mettant en cause "+veh+" "+colTxt+(det?", "+lc(det):"");
+  const tete=sansCin||!cin?"":" à "+cin+" cinétique";
+  return"un accident de la circulation"+tete+(ctx?(tete?", "+ctx+", ":" "+ctx+" "):" ")+"mettant en cause "+veh+(colTxt?" "+colTxt:"")+(det?", "+lc(det):"");
 }
-function cinetiqueLigne(){return"Accident à "+(raw("cinetique")||"forte")+" cinétique";}
+function cinetiqueLigne(){return raw("cinetique")?"Accident à "+raw("cinetique")+" cinétique":"";}
 // ── 2. dans le véhicule : une information à part de la catégorie
 const SITUATIONS={"incarcérée":"incarcérée","piégée":"piégée","restée à bord":"restée à bord, ni incarcérée ni piégée","sortie seule":"sortie seule du véhicule"};
 function situationTxt(){
@@ -3567,6 +3572,8 @@ function analyseEcrit(){
       W.push(["am","<b>Victime incarcérée sans VSR demandé.</b> Cohérence à vérifier."]);
     const col=COLLISIONS.find(c=>c.v===raw("collision"));
     if(col&&col.antag&&!raw("antag"))W.push(["am","Collision "+col.v+" : préciser l'antagoniste."]);
+    if(!col)W.push(["am","Collision non renseignée."]);
+    if(!raw("cinetique"))W.push(["am","Cinétique non renseignée : elle fait comprendre l'urgence à l'opérateur."]);
     if(!raw("vehicA"))W.push(["am","Véhicule mis en cause non renseigné."]);
     if(!multi("actR").length)W.push(["am","<b>Aucune action dans le « je fais ».</b>"]);
     if(cr&&V.some(v=>!(v.age||"").trim()))W.push(["am","Âge manquant sur une victime : sexe, âge, état attendus."]);
@@ -3916,7 +3923,7 @@ function reinitialiser(){
   const keepType=raw("engin")==="VSR"?"ROUTIER":"SAP";
   S=etatInitial();
   motif="malaise";buildMotif();buildPbs();
-  $("#collision").value="frontale";$("#cinetique").value="forte";
+  $("#collision").value=essai?"frontale":"";$("#cinetique").value=essai?"forte":"";
   const hd=$('#htype .chip[data-v=debut]');if(hd)hd.setAttribute("aria-pressed","true");
   const ch=$('#chiffres .chip');if(ch)ch.setAttribute("aria-pressed","true");
   const po=$('#phmode .chip[data-v=ordo]');if(po)po.setAttribute("aria-pressed","true");
@@ -4350,6 +4357,8 @@ function modeEssai(){
   $("#lk-a").style.marginTop="";
   // réglages d'origine pour les scénarios de test : « En cours de bilan » en secours à personne, demande et actions selon l'engin en routier
   if(!multi("actS").length&&!S.last0){defauts();}
+  if(!raw("collision"))$("#collision").value="frontale";
+  if(!raw("cinetique"))$("#cinetique").value="forte";
   if(S.renf.ROUTIER.length===1&&S.renf.ROUTIER[0]===NO_NEED)S.renf.ROUTIER=ENGIN_DEFAULTS[raw("engin")==="VSR"?"VSR":"VSAV"].renfort.slice();
   $("#v-accueil").hidden=false;$("#v-reglages").hidden=false;$("#passeV2").hidden=true;
   $(".brand b").textContent="MESSAGES OPS";
