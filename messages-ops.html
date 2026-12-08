@@ -558,7 +558,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
     <label class="qc"><span>FR</span><input type="number" id="fr" inputmode="numeric" enterkeyhint="next"><i class="q x" id="q-fr">—</i></label>
     <label class="qc"><span>PA syst.</span><input type="number" id="pas" inputmode="numeric" enterkeyhint="next"><i class="q x" id="q-pa">—</i></label>
     <label class="qc"><span>PA diast.</span><input type="number" id="pad" inputmode="numeric" enterkeyhint="done"><i class="q x"></i></label>
-    <div class="qc"><span>PAM mmHg</span><output id="pam" for="pas pad">—</output><i class="q x">calculée</i></div>
+    <div class="qc"><span>PAM mmHg</span><output id="pam" for="pas pad">—</output><i class="q x" id="q-pam">calculée</i></div>
   </div>
   <div class="row" id="o2row" style="margin-top:8px">
     <select id="disp" aria-label="Oxygène au moment de la mesure" style="flex:3"><option value="">En air ambiant</option><option value="masque à haute concentration">Masque à haute concentration</option><option value="masque simple">Masque simple</option><option value="lunettes">Lunettes</option><option value="insufflateur">Insufflateur</option></select>
@@ -566,7 +566,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
     <span class="mini" style="flex:0 0 auto;align-self:center;margin:0">L/min</span>
   </div>
   <span class="mini">Oxygène que reçoit la victime au moment où vous relevez la SpO₂, que vous l'ayez posé ou qu'il soit déjà en place (oxygène à domicile). Sans dispositif, la mesure est annoncée en air ambiant ; avec, l'annonce dira « saturée à 92 % sous 9 litres au masque à haute concentration ».</span>
-  <span class="mini">PAM : pression artérielle moyenne, calculée seule à partir des deux tensions — (systolique + 2 × diastolique) / 3.</span>
+  <span class="mini">PAM : pression artérielle moyenne, calculée seule à partir des deux tensions — (systolique + 2 × diastolique) / 3. En dessous de 60 chez l'adulte, le programme la signale comme signe de détresse circulatoire et propose le classement UA.</span>
   <span class="mini">Le curseur passe seul au champ suivant dès que la valeur est complète.</span>
 
   <div class="f"><span class="gl">Glasgow <b id="gcs" style="color:var(--acc);font-size:15px;margin-left:6px">—</b> <i class="q x" id="q-gcs" style="font-style:normal;margin-left:6px">—</i></span>
@@ -975,7 +975,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.08a";
+const VERSION="2026.12.08b";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -1356,9 +1356,13 @@ function pamVal(){
   const s=+val("pas"), d=+val("pad");
   return s>0&&d>0?Math.round((s+2*d)/3):null;
 }
+// En dessous de ce seuil, chez l'adulte, la PAM compte comme signe de détresse circulatoire (classement UA proposé)
+const PAM_UA=60;
+function pamBasse(){const p=pamVal();return p!==null&&p<PAM_UA&&!estPedia();}
 function majPam(){
-  const e=$("#pam"),p=pamVal();
+  const e=$("#pam"),q=$("#q-pam"),p=pamVal();
   if(e)e.textContent=p===null?"—":String(p);
+  if(q){const b=pamBasse();q.className="q "+(b?"a":"x");q.textContent=b?"inférieure à "+PAM_UA:"calculée";}
 }
 // Oxygène au moment de la mesure : débit, dispositif, ou les deux ; sinon air ambiant
 function oxygeneTxt(unite){
@@ -3145,7 +3149,8 @@ function buildCodis(){
 
 /* ════════ DÉTECTION DES SIGNES DE DÉTRESSE ════════ */
 // Seuils PSE : SpO2 < 94 % (< 89 % insuffisant respiratoire), FC > 120 ou < 40,
-// PAS < 90, recoloration > 2 s. Aide à la décision, jamais une décision automatique.
+// PAS < 90, recoloration > 2 s. S'y ajoute, à la demande de l'utilisateur, la PAM < 60.
+// Aide à la décision, jamais une décision automatique.
 function detresses(){
   const ped=estPedia(),R=[],C=[],N=[];
   const sp=val("spo2"),fc=val("fc"),pas=val("pas"),trc=val("trc"),g=gcsTot();
@@ -3155,6 +3160,7 @@ function detresses(){
   if(!ped){
     if(fc!==""&&!isNaN(fc)&&!mod("pace")&&(+fc>120||+fc<40))C.push("FC "+fc);
     if(pas!==""&&!isNaN(pas)&&+pas<90)C.push("systolique "+pas);
+    if(pamBasse())C.push("PAM "+pamVal());
   }
   if(trc!==""&&!isNaN(trc)&&+trc>2)C.push("recoloration "+fr2(trc)+" s");
   if(multi("teg").includes("marbré"))C.push("marbrures");

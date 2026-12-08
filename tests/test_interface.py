@@ -330,6 +330,28 @@ with sync_playwright() as pw:
              ["PAM" in pp.evaluate("bAnnonce()"), pp.evaluate(constantes)], [False, "TA 120/75 (PAM 90) mmHg"])
     pp.fill("#pad", "")
     verifier("PAM : revient à « — » si la diastolique est effacée", [pp.locator("#pam").inner_text(), pp.evaluate(constantes)], ["—", "TA 120/? mmHg"])
+    # PAM inférieure à 60 : signe de détresse circulatoire, classement UA proposé
+    alerte = "(()=>{rendre();return [...document.querySelectorAll('#wC .w')].map(e=>e.textContent).filter(t=>/UA à envisager/.test(t)).join('|');})()"
+    circ = "detresses().filter(d=>d.t==='circulatoire').map(d=>d.e.join(', ')).join('')"
+    pp.fill("#pas", "95"); pp.fill("#pad", "40")
+    verifier("PAM 58 avec une systolique à 95 : détresse circulatoire signalée, classement UA proposé",
+             [pp.locator("#pam").inner_text(), pp.evaluate(circ), pp.evaluate(alerte), pp.locator("#q-pam").inner_text(),
+              "a" in pp.get_attribute("#q-pam", "class").split(), "Détresse circulatoire : PAM 58" in pp.locator("#detbox").inner_text()],
+             ["58", "PAM 58", "Signes de détresse circulatoire (PAM 58) : état UA à envisager.", "inférieure à 60", True, True])
+    pp.fill("#pas", "85"); pp.fill("#pad", "45")
+    verifier("PAM 58 avec une systolique à 85 : les deux signes sont cités", pp.evaluate(circ), "systolique 85, PAM 58")
+    pp.fill("#pas", "100"); pp.fill("#pad", "40")
+    verifier("PAM à 60 tout juste : pas de signalement",
+             [pp.locator("#pam").inner_text(), pp.evaluate(circ), pp.evaluate(alerte), pp.locator("#q-pam").inner_text()], ["60", "", "", "calculée"])
+    pp.fill("#pas", "95"); pp.fill("#pad", "40")
+    pp.evaluate("document.querySelector('#etat .chip[data-v=UA]').click()")
+    verifier("PAM 58, victime déjà classée UA : plus de proposition", pp.evaluate(alerte), "")
+    pp.evaluate("document.querySelector('#etat .chip[data-v=UA]').click()")
+    pp.evaluate("document.getElementById('age').value='6';rendre()")
+    verifier("PAM 58 chez un enfant de 6 ans : pas de seuil adulte appliqué",
+             [pp.evaluate("estPedia()"), pp.evaluate(circ), pp.locator("#q-pam").text_content()], [True, "", "calculée"])
+    pp.evaluate("document.getElementById('age').value='';rendre()")
+    pp.fill("#pas", ""); pp.fill("#pad", "")
     # oxygène : air ambiant par défaut, débit sur la ligne du dispositif
     pp.fill("#spo2", "92")
     verifier("Oxygène : « En air ambiant » choisi d'office, débit inactif, saturation annoncée en air ambiant",
