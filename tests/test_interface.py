@@ -383,6 +383,145 @@ with sync_playwright() as pw:
     verifier("Constantes : aucune erreur JavaScript", json.dumps(ep), "[]")
     pp.close()
 
+    # ── dictée : le texte dicté est rangé par Claude (service simulé), contrôlé, puis reporté dans les cases
+    ctxd = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    pd = ctxd.new_page()
+    ed, demandes, rep = [], [], {"statut": 200, "corps": ""}
+    pd.on("pageerror", lambda e: ed.append(str(e)))
+    CORSD = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS"}
+    def rangeur(route):
+        rq = route.request
+        if rq.method == "OPTIONS":
+            return route.fulfill(status=204, headers=CORSD)
+        demandes.append({"entetes": rq.headers, "corps": json.loads(rq.post_data)})
+        if rep["statut"] != 200:
+            return route.fulfill(status=rep["statut"], headers=CORSD, content_type="application/json",
+                                 body=json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}))
+        route.fulfill(status=200, headers=CORSD, content_type="application/json",
+                      body=json.dumps({"content": [{"type": "thinking", "thinking": "…", "signature": "x"}, {"type": "text", "text": rep["corps"]}]}))
+    pd.route("https://api.anthropic.com/**", rangeur)
+    pd.goto(V2)
+    pd.wait_for_selector("#ngrid button", state="attached")
+    DICTE = "je suis face à une femme de 74 ans qui a chuté d'une échelle d'environ 3 mètres elle a une tension de 14 huit et un pou à 97"
+    etat_cases = "[raw('sexe'),raw('age'),one('titrec'),raw('natprec'),raw('aggravlib'),raw('pas'),raw('pad'),raw('fc'),raw('spo2'),String(gcsTot()||''),multi('atcd-c').join('+'),raw('atcd'),raw('ttt'),one('delaic'),one('ctxlieu'),multi('teg').join('+'),raw('fr'),one('etat'),raw('gly')]"
+    verifier("Accueil : le bouton de dictée est au-dessus des quatre messages",
+             [pd.locator("#dicBtn b").inner_text(), pd.locator(".carte").count(),
+              pd.evaluate("document.getElementById('dicBtn').compareDocumentPosition(document.querySelector('.carte'))&4")], ["Dicter l'intervention", 4, 4])
+    pd.locator("#dicBtn").click()
+    verifier("Dictée : l'écran s'ouvre, le contrôle est caché",
+             [pd.locator(".brand b").inner_text(), visible(pd, "#dicTxt"), visible(pd, "#dicCtlBox"), visible(pd, "#v-accueil")], ["DICTÉE", True, False, False])
+    pd.locator("#dicGo").click()
+    verifier("Dictée sans texte : rien n'est envoyé", [pd.locator("#dicMsg").inner_text()[:16], len(demandes)], ["Rien à ranger : ", 0])
+    pd.fill("#dicTxt", DICTE)
+    pd.locator("#dicGo").click()
+    verifier("Dictée sans clé : le programme le dit, rien n'est envoyé",
+             [pd.locator("#dicMsg").inner_text()[:36], len(demandes)], ["Aucune clé d'accès à Claude dans les", 0])
+    pd.evaluate("document.getElementById('phcle').value='sk-ant-essai-123';sauver()")
+    rep["corps"] = "```json\n" + json.dumps({"cases": {
+        "sexe": "femme", "age": 74, "nature": "Chute", "nature_libre": "chute d'échelle", "nature_precision": "d'une échelle, d'environ 3 mètres.",
+        "categorie": "UR", "lieu": "à son domicile", "depuis_minutes": 30, "pas": 14, "pad": 8, "fc": "97", "spo2": 98,
+        "glasgow": {"y": 4, "v": 5, "m": 6}, "glycemie": 1.2, "glycemie_unite": "g", "teguments": ["pâle", "violet"], "fr": 900,
+        "antecedents": ["diabète", "arthrose"], "traitements": "metformine", "truc": "x"},
+        "doutes": ["« pou » compris comme pouls"], "non_classe": ["le chien est dans le jardin"]}, ensure_ascii=False) + "\n```"
+    pd.locator("#dicGo").click()
+    pd.wait_for_selector("#dicCtl .dci")
+    dq = demandes[-1]
+    verifier("Dictée : la demande part chez Claude avec la clé, le texte dicté et la liste des cases du programme",
+             [len(demandes), dq["entetes"].get("x-api-key"), dq["corps"]["model"], dq["corps"]["messages"][0]["content"][0]["text"],
+              all(x in dq["corps"]["system"] for x in ['"cases"', '"doutes"', '"non_classe"', "N'invente aucune valeur", "Ne recopie aucun nom de personne",
+                                                         '"à son domicile"', '"Chute"', '"masque à haute concentration"', '« 14 8 »', '"UR"']),
+              sorted(k for k in dq["corps"] if k in ("temperature", "top_p", "top_k", "thinking"))],
+             [1, "sk-ant-essai-123", "claude-sonnet-5-5", "Texte dicté :\n" + DICTE, True, []])
+    lignes = pd.evaluate("[...document.querySelectorAll('#dicCtl .dci')].map(l=>l.querySelector('b').textContent+' = '+l.querySelector('span').childNodes[1].textContent)")
+    verifier("Contrôle : chaque case proposée, tension 14/8 convertie en 140 et 80",
+             lignes, ["Sexe = Femme", "Âge = 74 ans", "Nature = Chute", "Nature précisée = chute d'échelle", "Précision de la nature = d'une échelle, d'environ 3 mètres",
+                      "Catégorie de la victime = UR · urgence relative", "Lieu = Domicile", "Depuis = 30 min", "SpO₂ = 98 %", "Fréquence cardiaque = 97 par minute",
+                      "Tension systolique = 140 mmHg", "Tension diastolique = 80 mmHg", "Glasgow = 15 (Y4 V5 M6)", "Glycémie = 1,2 g/L", "Téguments = Pâleur",
+                      "Antécédents = diabète, arthrose", "Traitements = metformine"])
+    notes = [d.inner_text() for d in pd.locator("#dicCtl .dcn").all()]
+    verifier("Contrôle : les doutes et ce qui n'a pas pu être rangé sont affichés (case inconnue, valeur hors limites, valeur non prévue)",
+             [len(notes), "« pou » compris comme pouls" in notes[0], "le chien est dans le jardin" in notes[1], "case inconnue" in notes[1],
+              "Fréquence respiratoire : 900 — valeur hors limites" in notes[1], "Téguments : violet — valeur non prévue" in notes[1]],
+             [2, True, True, True, True, True])
+    verifier("Contrôle : rien n'est reporté avant la validation", pd.evaluate(etat_cases),
+             ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""])
+    pd.evaluate("[...document.querySelectorAll('#dicCtl .dci')].find(l=>l.textContent.includes('Catégorie')).querySelector('input').click()")
+    pd.locator("#dicOk").click()
+    pd.wait_for_selector("#v-accueil:not([hidden])")
+    verifier("Report : les cases cochées sont remplies, la case décochée ne l'est pas, la valeur hors limites non plus",
+             pd.evaluate(etat_cases),
+             ["Femme", "74", "chute", "d'une échelle, d'environ 3 mètres", "", "140", "80", "97", "98", "15", "", "diabète, arthrose", "metformine", "30",
+              "à son domicile", "pâle", "", "", "1,2"])
+    verifier("Report : la tuile l'emporte sur la nature précisée ; le texte dicté est effacé ; retour à l'accueil avec le décompte",
+             [pd.evaluate("S.natLibre"), pd.evaluate("raw('natlib')"), pd.evaluate("raw('dicTxt')"), pd.locator("#toast").inner_text(),
+              pd.locator("#pam").text_content(), visible(pd, "#dicCtlBox")],
+             [False, "", "", "15 cases remplies par la dictée", "100", False])
+    pd.locator(".carte[data-e=ambiance]").click()
+    msg = pd.input_value("#out")
+    verifier("Report : le message d'ambiance reprend ce qui a été dicté",
+             ["Nous sommes confrontés à une chute d'une échelle, d'environ 3 mètres, à domicile" in msg, "La victime est une femme de 74 ans" in msg], [True, True])
+    verifier("Report : l'annonce SAMU aussi",
+             [x in pd.evaluate("bAnnonce()") for x in ("Femme de 74 ans", "pour chute d'une échelle, d'environ 3 mètres", "depuis 30 minutes")], [True, True, True])
+    # deuxième dictée : une valeur déjà saisie est signalée avant d'être remplacée
+    pd.locator("#aHome").click()
+    pd.locator("#dicBtn").click()
+    pd.fill("#dicTxt", "le pouls est maintenant à 112 et elle est sous 9 litres au masque à haute concentration")
+    rep["corps"] = json.dumps({"cases": {"fc": 112, "oxygene_dispositif": "masque à haute concentration", "oxygene_debit": 9, "nature_libre": "brûlure du dos de la main gauche",
+                                         "demande_codis": ["SMUR", "Forces de l'ordre"], "sur_les_lieux": ["médecin"]},
+                               "doutes": [], "non_classe": []}, ensure_ascii=False)
+    pd.locator("#dicGo").click()
+    pd.wait_for_selector("#dicCtl .dci")
+    verifier("Contrôle : une case déjà remplie affiche ce qui sera remplacé",
+             pd.evaluate("[...document.querySelectorAll('#dicCtl .dci')].map(l=>l.querySelector('b').textContent+(l.querySelector('em')?' / '+l.querySelector('em').textContent:''))"),
+             ["Nature précisée", "Déjà sur les lieux", "Demande au CODIS", "Fréquence cardiaque / remplace : 97", "Oxygène", "Débit d'oxygène"])
+    pd.locator("#dicNon").click()
+    verifier("« Ne rien reporter » : rien ne change, le texte dicté reste",
+             [pd.evaluate("raw('fc')"), pd.evaluate("raw('o2')"), visible(pd, "#dicCtlBox"), pd.evaluate("raw('dicTxt')")[:12]], ["97", "", False, "le pouls est"])
+    pd.locator("#dicGo").click()
+    pd.wait_for_selector("#dicCtl .dci")
+    pd.locator("#dicOk").click()
+    pd.wait_for_selector("#v-accueil:not([hidden])")
+    pd.locator(".carte[data-e=ambiance]").click()
+    verifier("Report : la demande au CODIS et les services sur les lieux dictés passent dans le message d'ambiance",
+             ["Je demande : SMUR et Forces de l'ordre" in pd.input_value("#out"), "médecin" in pd.input_value("#out").lower(),
+              '"SMUR"' in demandes[-1]["corps"]["system"], pd.evaluate("multi('surlieux').join('+')")], [True, True, True, "médecin"])
+    pd.locator("#aHome").click()
+    verifier("Report : pouls remplacé, oxygène posé, nature précisée à la place de la tuile",
+             pd.evaluate("[raw('fc'),raw('disp'),raw('o2'),document.getElementById('o2').disabled,S.natLibre,raw('natlib'),raw('natprec')]"),
+             ["112", "masque à haute concentration", "9", False, True, "brûlure du dos de la main gauche", "d'une échelle, d'environ 3 mètres"])
+    # pannes : le texte dicté n'est jamais perdu
+    pd.locator("#dicBtn").click()
+    pd.fill("#dicTxt", "température 38 5")
+    rep["corps"] = "Je ne peux pas ranger ce texte."
+    pd.locator("#dicGo").click()
+    pd.wait_for_selector("#dicMsg.err")
+    verifier("Réponse illisible : le programme le dit et garde le texte",
+             [pd.locator("#dicMsg").inner_text(), pd.evaluate("raw('dicTxt')"), visible(pd, "#dicCtlBox"), pd.locator("#dicGo").inner_text().lower()],
+             ["Rangement impossible : réponse illisible. Le texte dicté est conservé ; la saisie à la main reste possible.", "température 38 5", False, "ranger dans les cases"])
+    rep["statut"] = 401
+    pd.locator("#dicGo").click()
+    pd.wait_for_function("document.getElementById('dicMsg').textContent.includes('clé')")
+    verifier("Clé refusée : le message le dit",
+             [pd.locator("#dicMsg").inner_text().startswith("Rangement impossible : clé d'accès refusée. La vérifier dans les réglages."), pd.evaluate("raw('dicTxt')")],
+             [True, "température 38 5"])
+    rep["statut"] = 200
+    rep["corps"] = json.dumps({"cases": {}, "doutes": [], "non_classe": ["température 38 5 : chiffre incomplet"]})
+    pd.locator("#dicGo").click()
+    pd.wait_for_selector("#dicCtl .dcn")
+    verifier("Aucune case reconnue : le contrôle le dit et ne propose pas de report",
+             ["Rien à reporter" in pd.locator("#dicCtl").inner_text(), visible(pd, "#dicOk"), visible(pd, "#dicNon")], [True, False, True])
+    pd.wait_for_timeout(400)
+    pd.reload()
+    pd.wait_for_selector("#ngrid button", state="attached")
+    verifier("Le texte dicté est gardé si le programme se ferme, effacé par une nouvelle intervention",
+             [pd.evaluate("raw('dicTxt')"), pd.evaluate("(()=>{reinitialiser();return raw('dicTxt');})()")], ["température 38 5", ""])
+    # un antécédent dicté coche sa puce quand elle existe pour le motif, sinon il va dans le texte libre
+    pd.evaluate("""(()=>{dicProp=dicLire(JSON.stringify({cases:{antecedents:["Diabète","arthrose"]}}),dicCases());dicAfficher();dicReporter();})()""")
+    verifier("Antécédents dictés : la puce « diabète » est cochée, « arthrose » va dans le texte libre",
+             pd.evaluate("[multi('atcd-c').join('+'),raw('atcd')]"), ["diabète", "arthrose"])
+    verifier("Dictée : aucune erreur JavaScript", json.dumps(ed), "[]")
+    pd.close()
+
     # ── photo d'ordonnance : le programme interroge Claude lui-même (le service est simulé, aucun appel réel)
     import base64, struct, zlib, tempfile
     def png(larg, haut):

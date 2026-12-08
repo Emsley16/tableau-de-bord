@@ -219,6 +219,19 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:.6}
 .phimg{width:100%;border-radius:8px;border:1px solid var(--border);margin-top:9px;display:block}
 .phout{background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:11px;font-size:13.5px;line-height:1.55;white-space:pre-wrap}
 .phout.err{border-color:var(--red);color:var(--red)}
+.dicb{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:13px 15px;margin:10px 0 16px;
+  border-radius:12px;border:1px dashed var(--acc);background:var(--acc-s);color:var(--acc);cursor:pointer}
+.dicb b{font-size:15.5px}.dicb em{font-style:normal;font-size:12.5px;color:var(--muted)}
+body.essai .dicb{display:none!important}
+#v-dictee{padding:14px 14px 90px}
+#dicTxt{min-height:170px;font-size:15.5px;line-height:1.45;margin-top:9px}
+.dci{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer}
+.dci input{margin-top:2px;width:22px;height:22px;flex:none;accent-color:var(--blu)}
+.dci b{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.dci span{font-size:15.5px;line-height:1.35;min-width:0}
+.dci em{display:block;font-style:normal;font-size:12px;color:var(--acc)}
+.dcn{margin-top:13px;padding:10px 12px;border-radius:9px;border:1px solid var(--border);font-size:13.5px;line-height:1.5}
+.dcn.do{border-color:var(--acc)}.dcn b{display:block;margin-bottom:3px}
 .btn{width:100%;background:var(--acc);border:1px solid var(--acc);color:var(--bg);border-radius:8px;
   padding:12px;font-size:14px;font-weight:700;cursor:pointer;margin-top:11px}
 .btn[disabled]{opacity:.4}
@@ -370,6 +383,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <!-- ═══════════ V2 : ACCUEIL ═══════════ -->
 <div id="v-accueil">
   <div id="accTop"></div>
+  <button class="dicb" id="dicBtn"><b>Dicter l'intervention</b><em>Je parle, le programme range dans les cases, je contrôle</em></button>
   <h1 class="acc-q">Quel message passez-vous ?</h1>
   <button class="carte" data-e="ambiance"><span class="cn">1</span><span class="ct"><b>Ambiance</b><em>Ce que je rencontre, ce que je demande</em></span><span class="ce"></span></button>
   <button class="carte" data-e="comp"><span class="cn">2</span><span class="ct"><b>Complément</b><em>Une demande en plus, après l'ambiance</em></span><span class="ce"></span></button>
@@ -958,6 +972,20 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 </div>
 
 <div id="v-reglages" hidden></div>
+<div id="v-dictee" hidden>
+  <div class="sec"><div class="sh">Ce que je constate</div><div class="bd">
+    <span class="mini">Touchez le micro du clavier, puis parlez comme cela vous vient : la victime, ce qu'elle présente, les constantes, l'histoire, les antécédents. Ne dites pas son nom : le texte est envoyé à Claude pour être rangé.</span>
+    <textarea id="dicTxt" placeholder="Je suis face à une femme de 74 ans qui présente une brûlure sur le dos de la main gauche. Tension 14/8, pouls à 97…"></textarea>
+    <button class="btn" id="dicGo" style="margin-top:10px">Ranger dans les cases</button>
+    <div id="dicMsg"></div>
+  </div></div>
+  <div class="sec" id="dicCtlBox" hidden><div class="sh">Contrôle avant report</div><div class="bd">
+    <span class="mini">Décochez ce qui est faux. Rien n'est reporté tant que vous n'avez pas validé.</span>
+    <div id="dicCtl"></div>
+    <button class="btn" id="dicOk" style="margin-top:14px">Remplir les cases cochées</button>
+    <button class="btn2" id="dicNon">Ne rien reporter</button>
+  </div></div>
+</div>
 
 <div id="lect"></div>
 <div class="toast" id="toast"></div>
@@ -975,7 +1003,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.08b";
+const VERSION="2026.12.08c";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -2305,6 +2333,23 @@ function phSansCle(){
   l.style.cssText="display:block;text-align:center;text-decoration:none;box-sizing:border-box";
   a.appendChild(b);a.appendChild(l);
 }
+// Une demande à Claude : renvoie le texte de la réponse, ou lève une erreur dont le message se lit tel quel
+async function claudeDemande(cle,consigne,contenu){
+  const ctl=new AbortController(),delai=setTimeout(()=>ctl.abort(),90000);
+  try{
+    const r=await fetch(PH_API,{method:"POST",signal:ctl.signal,
+      headers:{"content-type":"application/json","x-api-key":cle,"anthropic-version":"2023-06-01",
+               "anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model:PH_MODELE,max_tokens:8000,system:consigne,messages:[{role:"user",content:contenu}]})});
+    const j=await r.json().catch(()=>null);
+    if(!r.ok)throw new Error(phErreur(r.status,j));
+    // la réponse peut contenir des blocs de réflexion : seul le texte est gardé
+    return((j&&j.content)||[]).filter(x=>x.type==="text").map(x=>x.text).join("\n").trim();
+  }catch(err){
+    throw new Error(err.name==="AbortError"?"pas de réponse après 90 secondes"
+      :err instanceof TypeError?"service injoignable, vérifier la connexion":err.message);
+  }finally{clearTimeout(delai);}
+}
 function phErreur(st,j){
   const m=j&&j.error&&j.error.message?String(j.error.message):"";
   if(st===401)return"clé d'accès refusée. La vérifier dans les réglages";
@@ -2352,30 +2397,256 @@ $("#phgo").onclick=async()=>{
   if(!$("#phrgpd").checked){phOut("Confirmation de non-identification requise avant tout envoi.",true);return;}
   const b=$("#phgo");b.disabled=true;b.textContent="Analyse en cours…";
   phOut("",false);
-  const ctl=new AbortController(),delai=setTimeout(()=>ctl.abort(),90000);
   try{
-    const r=await fetch(PH_API,{method:"POST",signal:ctl.signal,
-      headers:{"content-type":"application/json","x-api-key":cle,"anthropic-version":"2023-06-01",
-               "anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model:PH_MODELE,max_tokens:8000,system:CONSIGNES[mode],
-        messages:[{role:"user",content:[
-          {type:"image",source:{type:"base64",media_type:"image/jpeg",data:phData}},
-          {type:"text",text:mode==="ordo"?"Voici l'ordonnance.":"Voici la lésion."}]}]})});
-    const j=await r.json().catch(()=>null);
-    if(!r.ok)throw new Error(phErreur(r.status,j));
-    // la réponse peut contenir des blocs de réflexion : seul le texte est gardé
-    const txt=((j&&j.content)||[]).filter(x=>x.type==="text").map(x=>x.text).join("\n")
+    const txt=(await claudeDemande(cle,CONSIGNES[mode],[
+      {type:"image",source:{type:"base64",media_type:"image/jpeg",data:phData}},
+      {type:"text",text:mode==="ordo"?"Voici l'ordonnance.":"Voici la lésion."}]))
       .replace(/\*\*/g,"").replace(/^#+\s*/gm,"").trim();
     if(!txt)throw new Error("réponse vide");
     phOut(txt,false);
   }catch(err){
-    const m=err.name==="AbortError"?"pas de réponse après 90 secondes"
-      :err instanceof TypeError?"service injoignable, vérifier la connexion":err.message;
-    phOut("Analyse impossible : "+m+". La trame manuelle reste disponible.",true);
+    phOut("Analyse impossible : "+err.message+". La trame manuelle reste disponible.",true);
   }
-  clearTimeout(delai);
   b.disabled=false;b.textContent="Analyser l'image";
 };
+
+/* ════════ DICTÉE ════════
+   Le texte dicté avec le micro du clavier est envoyé à Claude avec la liste des cases du programme.
+   La réponse est contrôlée, montrée à l'utilisateur, puis reportée dans les seules cases qu'il garde cochées. */
+// valeur d'une puce : data-v en général, data-r pour les demandes au CODIS
+const dicV=c=>c.dataset.v||c.dataset.r||"";
+const dicVals=g=>$$("#"+g+" .chip").map(dicV).filter(v=>v&&(v==="__norm"||v.indexOf("__")!==0));
+const dicLib=(g,v)=>{const c=$$("#"+g+" .chip").find(c=>dicV(c)===v);return v==="__norm"?"normal":c?c.textContent.trim():v;};
+const dicNats=()=>{const t=S.type==="ROUTIER"?"R":"S";return NATS.map((n,i)=>({n:n[0],i})).filter(x=>!NATS[x.i][3]||NATS[x.i][3]===t);};
+// Les cases que la dictée sait remplir. k : clé demandée à Claude ; l : libellé du contrôle ; d : précision pour Claude.
+function dicCases(){
+  const num=(k,l,id,min,max,u,d)=>({k,l,t:"num",id,min,max,u,d});
+  const txt=(k,l,id,d)=>({k,l,t:"txt",id,d});
+  const une=(k,l,g,d)=>({k,l,t:"one",g,v:dicVals(g),d});
+  const plus=(k,l,g,d)=>({k,l,t:"multi",g,v:dicVals(g),d});
+  return[
+    {k:"sexe",l:"Sexe",t:"sexe",v:["Homme","Femme"]},
+    {k:"age",l:"Âge",t:"age",d:"nombre ; ajoute \"age_unite\":\"mois\" si l'âge est dit en mois"},
+    {k:"nature",l:"Nature",t:"nature",v:dicNats().map(x=>x.n),d:"ce qui est constaté, seulement si l'une de ces valeurs convient"},
+    txt("nature_libre","Nature précisée","natlib","la nature en quelques mots, sans article, quand aucune valeur de \"nature\" ne convient : « brûlure », « piqûre de guêpe », « intoxication au monoxyde de carbone »"),
+    txt("nature_precision","Précision de la nature","natprec","complément de \"nature\", s'il est dit : « d'une échelle, d'environ 3 mètres »"),
+    une("categorie","Catégorie de la victime","etat","IMP = impliquée, UR = urgence relative, UA = urgence absolue, DCD = décédée"),
+    plus("etat","État de la victime","aggrav"),
+    txt("constat","Constat","aggravlib","ce que présente la victime, avec son article : « une brûlure sur le dos de la main gauche », « une déformation du poignet droit »"),
+    txt("commune","Commune","commune"),
+    txt("adresse","Adresse","adresse"),
+    une("lieu","Lieu","ctxlieu"),
+    txt("lieu_precision","Précision du lieu","ctxdet","« 2e étage sans ascenseur »"),
+    plus("sur_les_lieux","Déjà sur les lieux","surlieux"),
+    plus("demande_codis","Demande au CODIS","renf","renforts demandés au CODIS"),
+    plus("actions","Actions en cours","actS"),
+    {k:"depuis_minutes",l:"Depuis",t:"delai",d:"durée écoulée depuis le début des signes, en minutes (« depuis une heure » = 60)"},
+    {k:"heure_debut",l:"Heure de début",t:"heure",d:"heure de début des signes si elle est dite, au format \"HH:MM\""},
+    num("spo2","SpO₂","spo2",50,100,"%","saturation"),
+    num("fc","Fréquence cardiaque","fc",20,250,"par minute","pouls"),
+    num("fr","Fréquence respiratoire","fr",4,70,"par minute"),
+    num("pas","Tension systolique","pas",40,300,"mmHg"),
+    num("pad","Tension diastolique","pad",20,200,"mmHg"),
+    {k:"oxygene_dispositif",l:"Oxygène",t:"sel",id:"disp",v:[...$("#disp").options].map(o=>o.value).filter(Boolean),d:"dispositif en place au moment de la mesure de la saturation"},
+    num("oxygene_debit","Débit d'oxygène","o2",1,15,"L/min"),
+    {k:"glasgow",l:"Glasgow",t:"gcs",d:"objet {\"y\":1 à 4,\"v\":1 à 5,\"m\":1 à 6} ; un score de 15 se note {\"y\":4,\"v\":5,\"m\":6} ; un score inférieur à 15 dit sans son détail ne se note pas ici mais dans \"non_classe\""},
+    num("temperature","Température","temp",25,43,"°C"),
+    {k:"glycemie",l:"Glycémie",t:"gly",d:"nombre ; ajoute \"glycemie_unite\" : \"g\" (g/L), \"mg\" (mg/dL) ou \"mmol\" (mmol/L)"},
+    num("trc","Recoloration cutanée","trc",0,15,"s"),
+    num("douleur","Douleur","en",0,10,"/10","échelle de la douleur, de 0 à 10"),
+    num("poids","Poids","poids",1,300,"kg"),
+    une("anticoagulant","Anticoagulant ou antiagrégant","acg"),
+    plus("pupilles","Pupilles","pup","\"__norm\" = normales"),
+    plus("teguments","Téguments","teg","\"__norm\" = normaux"),
+    plus("respiration","Respiration","resp","\"__norm\" = normale"),
+    plus("fast","FAST","fast","\"__norm\" = normal"),
+    une("abdomen","Abdomen","abdo","\"__norm\" = souple"),
+    txt("examen_autre","Autre anomalie à l'examen","exlibre"),
+    txt("neuro_autre","Autre signe neurologique","fastlib"),
+    txt("douleur_provoquee","Douleur provoquée par","pq_p","« l'effort », « le mouvement », « l'appui »"),
+    plus("douleur_qualite","Qualité de la douleur","pq_q","traduction du ressenti de la victime : « ça serre » = constrictive"),
+    txt("douleur_ressenti","Ressenti de la victime","pq_qlib","ses mots, seulement si aucune qualité ne convient"),
+    txt("douleur_region","Région de la douleur","pq_r","« dans la poitrine », « au poignet gauche »"),
+    {k:"antecedents",l:"Antécédents",t:"atcd",d:"liste de maladies et d'antécédents en termes courts : [\"diabète\",\"hypertension artérielle\"]"},
+    txt("hospitalisations","Hospitalisations","hospit"),
+    txt("traitements","Traitements","ttt","médicaments, séparés par des virgules"),
+    txt("allergies","Allergies","allerg"),
+    plus("facteurs","Facteurs aggravants","fagg"),
+    txt("facteurs_autres","Autre facteur aggravant","fagglib"),
+    plus("mode_vie","Mode de vie","vie"),
+    txt("histoire","Histoire","histlibre","ce qui s'est passé, en une phrase, dans l'ordre"),
+    plus("demande_samu","Demande au SAMU","dem")
+  ];
+}
+function dicConsigne(C){
+  const q=v=>'"'+v+'"';
+  const lignes=C.map(c=>{
+    const f=c.t==="num"?"nombre"+(c.u?" ("+c.u+")":""):c.t==="txt"?"texte court"
+      :c.t==="multi"?"liste de valeurs parmi : "+c.v.map(q).join(" | ")
+      :c.v?"une valeur parmi : "+c.v.map(q).join(" | "):"";
+    return'- "'+c.k+'" ('+c.l+')'+(f?" : "+f:"")+(c.d?" — "+c.d:"");});
+  return"Tu aides un sapeur-pompier, chef d'agrès d'une ambulance (VSAV), en intervention de secours à personne. Il vient de dicter à voix haute, en vrac, ce qu'il constate. Le texte sort d'une reconnaissance vocale : il contient des erreurs de transcription (« pou » pour pouls, « sat » pour saturation, « 14 huit » pour une tension de 14/8) et sa ponctuation n'est pas fiable.\n\n"+
+  "Ton travail : ranger chaque information dans la bonne case de son programme. Tu ne complètes rien et tu ne déduis rien : seulement ce qui a été dit.\n\n"+
+  "Réponds par un objet JSON et rien d'autre, sans Markdown, de cette forme :\n"+
+  "{\"cases\":{},\"doutes\":[],\"non_classe\":[]}\n\n"+
+  "- \"cases\" : les cases remplies, parmi la liste ci-dessous. Omets toute case dont rien n'a été dit. Pour une case à valeurs imposées, recopie la valeur exactement comme elle est écrite dans la liste.\n"+
+  "- \"doutes\" : une phrase courte par information que tu as dû interpréter (mot mal transcrit, chiffre ambigu, unité supposée). Un chiffre douteux va quand même dans sa case, et tu le signales ici.\n"+
+  "- \"non_classe\" : les informations dictées qui n'entrent dans aucune case, en quelques mots chacune.\n\n"+
+  "Règles :\n"+
+  "- N'invente aucune valeur. Une constante qui n'a pas été dite n'apparaît pas.\n"+
+  "- Pas de diagnostic : des signes et des faits, avec les mots du sapeur-pompier.\n"+
+  "- Ne recopie aucun nom de personne ; s'il en dicte un, ignore-le.\n"+
+  "- Une tension dictée « 14/8 », « 14 8 » ou « 14 sur 8 » vaut 140 et 80.\n"+
+  "- \"nature\" ou \"nature_libre\" dit ce qui est constaté, et \"constat\" ne le répète pas. Une lésion unique va dans \"nature_libre\" avec sa localisation (« brûlure du dos de la main gauche ») ; \"constat\" ne sert qu'à ce que la victime présente en plus.\n"+
+  "- Les textes libres sont courts, en minuscules, sans point final.\n"+
+  "- \"categorie\", \"anticoagulant\", \"demande_codis\" et \"demande_samu\" ne se remplissent que si c'est dit explicitement.\n\n"+
+  "Cases :\n"+lignes.join("\n");
+}
+// Contrôle de la réponse : chaque valeur est vérifiée ; ce qui ne passe pas rejoint la liste « non rangé »
+function dicLire(rep,C){
+  const m=String(rep||"").match(/\{[\s\S]*\}/);let j=null;
+  try{j=m?JSON.parse(m[0]):null;}catch(e){j=null;}
+  if(!j||typeof j!=="object")return null;
+  const cases=j.cases&&typeof j.cases==="object"?j.cases:{},items=[];
+  const liste=x=>(Array.isArray(x)?x:x==null||x===""?[]:[x]).map(y=>String(y).trim()).filter(Boolean);
+  const non=liste(j.non_classe),doutes=liste(j.doutes);
+  const nb=x=>{const n=parseFloat(String(x).replace(",","."));return isNaN(n)?null:n;};
+  const canon=(v,l)=>l.find(y=>y.toLowerCase()===String(v).trim().toLowerCase());
+  const rejet=(c,v,pourquoi)=>non.push(c.l+" : "+(typeof v==="object"?JSON.stringify(v):v)+" — "+pourquoi);
+  const annexes=["age_unite","glycemie_unite"];
+  Object.keys(cases).forEach(k=>{if(!annexes.includes(k)&&!C.some(c=>c.k===k))non.push(k+" : "+JSON.stringify(cases[k])+" — case inconnue");});
+  C.forEach(c=>{
+    const v=cases[c.k];if(v==null||v===""||(Array.isArray(v)&&!v.length))return;
+    const it={c,v:null,aff:""};
+    if(c.t==="num"){
+      let n=nb(v);if(n===null)return rejet(c,v,"ce n'est pas un nombre");
+      if(c.k==="pas"&&n<30)n*=10;if(c.k==="pad"&&n<20)n*=10;
+      if(n<c.min||n>c.max)return rejet(c,v,"valeur hors limites");
+      it.v=n;it.aff=fr2(n)+(c.u?" "+c.u:"");
+    }else if(c.t==="txt"){
+      const t=String(v).trim().replace(/[.\s]+$/,"").slice(0,220);if(!t)return;
+      it.v=t;it.aff=t;
+    }else if(c.t==="one"||c.t==="sexe"||c.t==="nature"||c.t==="sel"){
+      const x=canon(v,c.v);if(!x)return rejet(c,v,"valeur non prévue");
+      it.v=x;it.aff=c.t==="one"?dicLib(c.g,x):x;
+    }else if(c.t==="multi"){
+      const bons=[];liste(v).forEach(y=>{const x=canon(y,c.v);if(x){if(!bons.includes(x))bons.push(x);}else rejet(c,y,"valeur non prévue");});
+      if(!bons.length)return;it.v=bons;it.aff=bons.map(x=>dicLib(c.g,x)).join(", ");
+    }else if(c.t==="age"){
+      const n=nb(v),u=cases.age_unite==="mois"?"mois":"ans";
+      if(n===null||n<0||n>(u==="mois"?36:120))return rejet(c,v,"valeur hors limites");
+      it.v={n:Math.round(n),u};it.aff=Math.round(n)+" "+u;
+    }else if(c.t==="delai"){
+      const n=nb(v);if(n===null||n<=0||n>20160)return rejet(c,v,"durée illisible");
+      it.v=Math.round(n);it.aff=n<60?Math.round(n)+" min":n%60===0?(n/60)+" h":Math.floor(n/60)+" h "+Math.round(n%60);
+    }else if(c.t==="heure"){
+      const h=String(v).match(/^(\d{1,2})[:h](\d{2})$/);if(!h||+h[1]>23||+h[2]>59)return rejet(c,v,"heure illisible");
+      it.v=("0"+h[1]).slice(-2)+":"+h[2];it.aff=it.v.replace(":"," h ");
+    }else if(c.t==="gcs"){
+      const y=nb(v&&v.y),w=nb(v&&v.v),mo=nb(v&&v.m);
+      if(!(y>=1&&y<=4&&w>=1&&w<=5&&mo>=1&&mo<=6))return rejet(c,v,"détail du Glasgow incomplet");
+      it.v={y,v:w,m:mo};it.aff=(y+w+mo)+" (Y"+y+" V"+w+" M"+mo+")";
+    }else if(c.t==="gly"){
+      const n=nb(v),u=["g","mg","mmol"].includes(cases.glycemie_unite)?cases.glycemie_unite:"g";
+      if(n===null||n<=0||n>(u==="mg"?900:u==="mmol"?50:9))return rejet(c,v,"valeur hors limites");
+      it.v={n,u};it.aff=fr2(n)+" "+({mg:"mg/dL",mmol:"mmol/L"}[u]||"g/L");
+    }else if(c.t==="atcd"){
+      const l=liste(v);if(!l.length)return;it.v=l;it.aff=l.join(", ");
+    }
+    // ce que la case contient déjà et que la dictée remplacerait
+    let cur="",neuf="",aff="";
+    if(c.t==="num"){cur=val(c.id);neuf=String(it.v);aff=raw(c.id);if(cur&&parseFloat(cur)===it.v)cur="";}
+    else if(c.t==="txt"){cur=raw(c.id);neuf=it.v;aff=cur;}
+    else if(c.t==="one"){cur=one(c.g);neuf=it.v;aff=cur?dicLib(c.g,cur):"";}
+    else if(c.t==="sexe"){cur=raw("sexe");neuf=it.v;aff=cur;}
+    else if(c.t==="age"){cur=raw("age");neuf=String(it.v.n);aff=cur+" "+raw("ageu");}
+    else if(c.t==="sel"){cur=$("#"+c.id).value;neuf=it.v;aff=cur;}
+    if(cur&&cur!==neuf)it.deja=aff;
+    items.push(it);
+  });
+  return{items,doutes,non};
+}
+let dicProp=null;
+function dicMsg(t,err){const d=$("#dicMsg");d.className=t?"phout"+(err?" err":""):"";d.textContent=t||"";}
+function dicAfficher(){
+  const P=dicProp,B=$("#dicCtlBox");
+  if(!P){B.hidden=true;$("#dicCtl").innerHTML="";return;}
+  B.hidden=false;
+  $("#dicCtl").innerHTML=(P.items.length
+    ?P.items.map((it,i)=>'<label class="dci"><input type="checkbox" data-i="'+i+'" checked><span><b>'+esc(it.c.l)+'</b>'+esc(it.aff)+
+      (it.deja?'<em>remplace : '+esc(it.deja)+'</em>':'')+'</span></label>').join("")
+    :'<div class="dcn">Rien à reporter : aucune case reconnue dans ce texte.</div>')+
+    (P.doutes.length?'<div class="dcn do"><b>À vérifier</b>'+P.doutes.map(esc).join("<br>")+'</div>':"")+
+    (P.non.length?'<div class="dcn"><b>Non rangé, à saisir à la main si utile</b>'+P.non.map(esc).join("<br>")+'</div>':"");
+  $("#dicOk").hidden=!P.items.length;
+}
+// Report d'une valeur validée : par les mêmes gestes qu'un appui sur l'écran
+function dicPoser(it){
+  const c=it.c,v=it.v,appui=(g,x)=>{const b=$$("#"+g+" .chip").find(y=>dicV(y)===x);if(!b)return false;
+    if(b.getAttribute("aria-pressed")!=="true")b.click();return true;};
+  if(c.t==="num"){const e=$("#"+c.id);e.value=e.type==="number"?String(v):fr2(v);return true;}
+  if(c.t==="txt"){
+    if(c.k==="nature_libre"){   // même effet que la tuile « Préciser », sans appeler le clavier
+      S.natLibre=true;$$("#titrec .chip").forEach(x=>x.setAttribute("aria-pressed","false"));
+      if(motif!=="autre"&&motif!=="trauma"){motif="autre";buildMotif();}
+      $("#natLibBox").hidden=false;}
+    $("#"+c.id).value=v;return true;}
+  if(c.t==="sexe"){$("#sexe").value=v;return true;}
+  if(c.t==="age"){$("#age").value=String(v.n);$("#ageu").value=v.u;return true;}
+  if(c.t==="nature"){const n=dicNats().find(x=>x.n===v);if(!n)return false;choisirNature(String(n.i));return true;}
+  if(c.t==="sel"){$("#"+c.id).value=v;return true;}
+  if(c.t==="one")return appui(c.g,v);
+  if(c.t==="multi")return v.map(x=>appui(c.g,x)).some(Boolean);
+  if(c.t==="delai"){
+    if(appui("delaic",String(v)))return true;
+    const d=new Date(Date.now()-v*60000);appui("delaic","precise");
+    $("#heure").value=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);return true;}
+  if(c.t==="heure"){appui("delaic","precise");$("#heure").value=v;return true;}
+  if(c.t==="gcs"){$("#gy").value=String(v.y);$("#gv").value=String(v.v);$("#gm").value=String(v.m);return true;}
+  if(c.t==="gly"){$("#gly").value=fr2(v.n);$("#glyu").value=v.u;return true;}
+  if(c.t==="atcd"){
+    const reste=[];
+    v.forEach(x=>{const b=$$("#atcd-c .chip").find(y=>(y.dataset.v||"").toLowerCase()===x.toLowerCase());
+      if(b){if(b.getAttribute("aria-pressed")!=="true")b.click();}else reste.push(x);});
+    if(reste.length){const e=$("#atcd"),deja=e.value.trim();
+      e.value=(deja?deja+", ":"")+reste.filter(x=>!deja.toLowerCase().includes(x.toLowerCase())).join(", ");
+      e.value=e.value.replace(/, $/,"");}
+    return true;}
+  return false;
+}
+function dicReporter(){
+  if(!dicProp)return;
+  const gardes=$$("#dicCtl input:checked").map(b=>dicProp.items[+b.dataset.i]).filter(Boolean);
+  // la nature d'abord : elle change les puces du motif, et efface une précision qui ne lui correspond plus
+  const rang=it=>it.c.t==="nature"?0:it.c.k==="nature_libre"?1:2;
+  let n=0;
+  gardes.sort((a,b)=>rang(a)-rang(b)).forEach(it=>{
+    if(it.c.k==="nature_libre"&&gardes.some(x=>x.c.t==="nature"))return;
+    try{if(dicPoser(it))n++;}catch(e){}
+  });
+  dicProp=null;dicAfficher();$("#dicTxt").value="";dicMsg("",false);
+  rendre();sauver();ecranV2("accueil");
+  toast(n>1?n+" cases remplies par la dictée":n?"1 case remplie par la dictée":"Aucune case remplie");
+}
+$("#dicGo").onclick=async()=>{
+  const cle=raw("phcle").trim(),txt=raw("dicTxt");
+  if(!txt){dicMsg("Rien à ranger : dictez d'abord ce que vous constatez.",true);return;}
+  if(!cle){dicMsg("Aucune clé d'accès à Claude dans les réglages : la dictée ne peut pas être rangée dans les cases.",true);return;}
+  const b=$("#dicGo");b.disabled=true;b.textContent="Rangement en cours…";
+  dicMsg("",false);dicProp=null;dicAfficher();
+  try{
+    const C=dicCases(),rep=await claudeDemande(cle,dicConsigne(C),[{type:"text",text:"Texte dicté :\n"+txt}]);
+    const P=dicLire(rep,C);
+    if(!P)throw new Error("réponse illisible");
+    dicProp=P;dicAfficher();
+    $("#dicCtlBox").scrollIntoView({block:"start"});
+  }catch(err){
+    dicMsg("Rangement impossible : "+err.message+". Le texte dicté est conservé ; la saisie à la main reste possible.",true);
+  }
+  b.disabled=false;b.textContent="Ranger dans les cases";
+};
+$("#dicOk").onclick=dicReporter;
+$("#dicNon").onclick=()=>{dicProp=null;dicAfficher();toast("Rien n'a été reporté");};
 
 /* ════════ ÉTAT CODIS ════════ */
 function etatInitial(){
@@ -3765,7 +4036,8 @@ const ECRANS={
   samu:{titre:"Bilan SAMU",phase:"bil",samu:true},
   cr:{titre:"Compte rendu",phase:"fin",msg:"cr",codis:true},
   glo:{titre:"Lexique",glo:true},
-  reglages:{titre:"Réglages",reglages:true}
+  reglages:{titre:"Réglages",reglages:true},
+  dictee:{titre:"Dictée",dictee:true}
 };
 let essai=false, ecranCourant="accueil";
 function ecranV2(n){
@@ -3781,6 +4053,7 @@ function ecranV2(n){
   $("#v-samu").classList.toggle("on",!!(e&&e.samu));
   $("#v-glo").classList.toggle("on",!!(e&&e.glo));
   $("#v-reglages").hidden=!(e&&e.reglages);
+  $("#v-dictee").hidden=!(e&&e.dictee);
   document.body.classList.toggle("e-samu",!!(e&&e.samu));
   document.body.classList.toggle("e-ecran",!!e);
   $("#passeV2").hidden=!(e&&e.codis&&e.msg!=="comp");
@@ -3935,6 +4208,7 @@ function initV2(){
   autres.parentNode.insertBefore(etatVic,autres);
   $$(".carte,.acc-outils button").forEach(b=>b.onclick=()=>ecranV2(b.dataset.e));
   $("#aHome").onclick=()=>ecranV2("accueil");
+  $("#dicBtn").onclick=()=>ecranV2("dictee");
   $("#passeV2").onclick=()=>passer(S.msg==="cr"?"cr":"ambiance");
   $("#passeS").onclick=()=>passer("samu");
   // Un complément passé se compte : la liste des demandes déjà faites s'allonge
