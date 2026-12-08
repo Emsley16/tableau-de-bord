@@ -1004,7 +1004,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.08d";
+const VERSION="2026.12.08e";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -2426,9 +2426,10 @@ function dicCases(){
   const une=(k,l,g,d)=>({k,l,t:"one",g,v:dicVals(g),d});
   const plus=(k,l,g,d)=>({k,l,t:"multi",g,v:dicVals(g),d});
   return[
+    {k:"accident_route",l:"Type d'intervention",t:"route",d:"true pour un accident de la route : accident de la circulation, collision entre véhicules, véhicule contre un piéton ou un obstacle. Sinon, omets cette case"},
     {k:"sexe",l:"Sexe",t:"sexe",v:["Homme","Femme"]},
     {k:"age",l:"Âge",t:"age",d:"nombre ; ajoute \"age_unite\":\"mois\" si l'âge est dit en mois"},
-    {k:"nature",l:"Nature",t:"nature",v:dicNats().map(x=>x.n),d:"ce qui est constaté, seulement si l'une de ces valeurs convient"},
+    {k:"nature",l:"Nature",t:"nature",v:NATS.map(n=>n[0]),d:"ce qui est constaté, seulement si l'une de ces valeurs convient ; « Accident de la route » pour tout accident de la circulation"},
     txt("nature_libre","Nature précisée","natlib","la nature en quelques mots, sans article, quand aucune valeur de \"nature\" ne convient : « brûlure », « piqûre de guêpe », « intoxication au monoxyde de carbone »"),
     txt("nature_precision","Précision de la nature","natprec","complément de \"nature\", s'il est dit : « d'une échelle, d'environ 3 mètres »"),
     une("categorie","Catégorie de la victime","etat","IMP = impliquée, UR = urgence relative, UA = urgence absolue, DCD = décédée"),
@@ -2437,7 +2438,7 @@ function dicCases(){
     txt("commune","Commune","commune"),
     {k:"adresse_indiquee",l:"Adresse",t:"bool",g:"adrind",bv:"1",oui:"celle indiquée au départ",d:"true s'il dit être à l'adresse indiquée, à l'adresse du départ ou de l'appel"},
     txt("adresse","Adresse","adresse","seulement si une autre adresse est dictée"),
-    une("lieu","Lieu","ctxlieu"),
+    Object.assign(une("lieu","Lieu","ctxlieu","pour un accident de la route, seulement : "+CTX_R.map(x=>"« "+x[1]+" »").join(", ")),{v:[...new Set(CTX_SAP.concat(CTX_R).map(x=>x[1]))]}),
     txt("lieu_precision","Précision du lieu","ctxdet","« 2e étage sans ascenseur »"),
     plus("sur_les_lieux","Déjà sur les lieux","surlieux"),
     plus("demande_codis","Demande au CODIS","renf","renforts demandés au CODIS"),
@@ -2448,6 +2449,9 @@ function dicCases(){
     {k:"cinetique",l:"Cinétique",t:"sel",id:"cinetique",v:[...$("#cinetique").options].map(o=>o.value).filter(Boolean),d:"accident de la route"},
     une("dans_vehicule","Dans le véhicule","vsit","accident de la route"),
     une("energie","Énergie du véhicule","energ"),
+    plus("reconnaissance","Reconnaissance (routier)","recoR","accident de la route"),
+    plus("actions_route_en_cours","Actions en cours (routier)","actR","accident de la route"),
+    plus("actions_route_realisees","Actions déjà réalisées (routier)","actRf","accident de la route"),
     {k:"depuis_minutes",l:"Depuis",t:"delai",d:"durée écoulée depuis le début des signes, en minutes (« depuis une heure » = 60)"},
     {k:"heure_debut",l:"Heure de début",t:"heure",d:"heure de début des signes si elle est dite, au format \"HH:MM\""},
     num("spo2","SpO₂","spo2",50,100,"%","saturation"),
@@ -2499,12 +2503,19 @@ function dicCases(){
   ];
 }
 // Les questions de l'histoire et les signes recherchés changent avec le motif, donc avec la nature
-const dicChamps=m=>MOTIFS[m].hist.map(filtreRoute).filter(Boolean);
+// routier : les questions propres à l'accident de la route sont gardées (le filtre dépend du type d'intervention)
+function dicChamps(m,routier){
+  const t=S.type;S.type=routier?"ROUTIER":"SAP";
+  try{return MOTIFS[m].hist.map(filtreRoute).filter(Boolean);}finally{S.type=t;}
+}
+const dicRoute=cases=>S.type==="ROUTIER"||!!cases&&(cases.accident_route===true||/^(true|oui|vrai|1)$/i.test(String(cases.accident_route==null?"":cases.accident_route).trim())
+  ||String(cases.nature||"").trim().toLowerCase()==="accident de la route");
 const dicValsChamp=f=>(f.v||[]).map(v=>Array.isArray(v)?v[1]:v).filter(v=>v&&v.indexOf("__")!==0);
 const dicLibChamp=(f,x)=>{const v=(f.v||[]).find(v=>(Array.isArray(v)?v[1]:v)===x);return v?cap(Array.isArray(v)?v[0]:v):x;};
 function dicMotifVise(cases){
   const n=cases&&cases.nature&&NATS.find(x=>x[0].toLowerCase()===String(cases.nature).trim().toLowerCase());
   if(n)return n[1];
+  if(dicRoute(cases)&&S.type!=="ROUTIER")return"trauma";   // la bascule en secours routier pose le motif traumatique
   if(cases&&cases.nature_libre)return motif!=="autre"&&motif!=="trauma"?"autre":motif;
   return motif;
 }
@@ -2519,7 +2530,7 @@ function dicConsigne(C){
     return'- "'+c.k+'" ('+c.l+')'+(f?" : "+f:"")+(c.d?" — "+c.d:"");});
   const parMotif={};NATS.forEach(n=>{(parMotif[n[1]]=parMotif[n[1]]||[]).push(n[0]);});
   const hist=Object.keys(MOTIFS).map(m=>{
-    const L=dicChamps(m).map(f=>'- "'+f.id+'" ('+f.l+') : '+forme(f.t,f.t==="txt"?null:dicValsChamp(f).map(q))+(f.t==="txt"&&f.ph?" — "+f.ph:""));
+    const L=dicChamps(m,true).map(f=>'- "'+f.id+'" ('+f.l+') : '+forme(f.t,f.t==="txt"?null:dicValsChamp(f).map(q))+(f.t==="txt"&&f.ph?" — "+f.ph:""));
     const neg=MOTIFS[m].neg.map(q).join(" | ");
     return"Motif « "+MOTIFS[m].nom+" »"+(parMotif[m]?", pour la nature "+parMotif[m].join(", "):m==="autre"?", pour une \"nature_libre\"":"")+" :\n"+L.join("\n")+
       (neg?'\n- "signes_presents" et "signes_absents" (signes recherchés) : deux listes de valeurs parmi : '+neg:"");
@@ -2537,6 +2548,7 @@ function dicConsigne(C){
   "- Pas de diagnostic : des signes et des faits, avec les mots du sapeur-pompier.\n"+
   "- Ne recopie aucun nom de personne ; s'il en dicte un, ignore-le.\n"+
   "- Une tension dictée « 14/8 », « 14 8 » ou « 14 sur 8 » vaut 140 et 80.\n"+
+  "- Un accident de la route se signale par \"accident_route\" à true et \"nature\" à « Accident de la route » ; remplis alors aussi les cases marquées « accident de la route » : véhicule, antagoniste, collision, cinétique, situation de la victime dans le véhicule, actions.\n"+
   "- \"nature\" ou \"nature_libre\" dit ce qui est constaté, et \"constat\" ne le répète pas. Une lésion unique va dans \"nature_libre\" avec sa localisation (« brûlure du dos de la main gauche ») ; \"constat\" ne sert qu'à ce que la victime présente en plus.\n"+
   "- Les textes libres sont courts, en minuscules, sans point final.\n"+
   "- \"categorie\", \"anticoagulant\", \"demande_codis\" et \"demande_samu\" ne se remplissent que si c'est dit explicitement.\n\n"+
@@ -2564,6 +2576,12 @@ function dicLire(rep,C){
   const SEXES={f:"Femme",femme:"Femme","féminin":"Femme",feminin:"Femme",fille:"Femme",dame:"Femme",h:"Homme",m:"Homme",homme:"Homme",masculin:"Homme","garçon":"Homme",garcon:"Homme",monsieur:"Homme"};
   if(cases.sexe!=null){const x=SEXES[String(cases.sexe).trim().toLowerCase()];if(x)cases.sexe=x;}
   Object.keys(cases).forEach(k=>{if(!connue(k))non.push(k+" : "+JSON.stringify(cases[k])+" — case inconnue");});
+  // accident de la route dicté : le programme propose de passer en secours routier ; sinon il reste comme il est
+  const rt=dicRoute(cases),bascule=rt&&S.type!=="ROUTIER";
+  cases.accident_route=bascule?true:null;
+  if(bascule&&(cases.collision==null||cases.cinetique==null))
+    doutes.push("Collision ou cinétique non dictée : le secours routier part avec « "+raw("collision")+" » et « "+raw("cinetique")+" », à vérifier dans l'ambiance");
+  C=C.map(c=>c.k==="lieu"?Object.assign({},c,{v:(rt?CTX_R:CTX_SAP).map(x=>x[1])}):c);
   C.forEach(c=>{
     const v=cases[c.k];if(v==null||v===""||(Array.isArray(v)&&!v.length))return;
     const it={c,v:null,aff:""};
@@ -2601,6 +2619,8 @@ function dicLire(rep,C){
       it.v={n,u};it.aff=fr2(n)+" "+({mg:"mg/dL",mmol:"mmol/L"}[u]||"g/L");
     }else if(c.t==="atcd"){
       const l=liste(v);if(!l.length)return;it.v=l;it.aff=l.join(", ");
+    }else if(c.t==="route"){
+      it.v=true;it.aff="Secours routier (accident de la route)";
     }else if(c.t==="bool"){
       if(!(v===true||/^(true|oui|vrai|1)$/i.test(String(v).trim())))return;
       it.v=true;it.aff=c.oui||"oui";
@@ -2620,7 +2640,7 @@ function dicLire(rep,C){
     items.push(it);
   });
   // questions de l'histoire : celles du motif que la nature retenue donnera
-  const mv=dicMotifVise(cases),champs=dicChamps(mv);
+  const mv=dicMotifVise(cases),champs=dicChamps(mv,rt);
   Object.keys(cases).filter(k=>/^h_/.test(k)).forEach(k=>{
     const v=cases[k],f=champs.find(x=>x.id===k),c={k,l:f?f.l:k,t:"hist",f};
     if(v==null||v===""||(Array.isArray(v)&&!v.length))return;
@@ -2677,6 +2697,7 @@ function dicPoser(it){
   if(c.t==="heure"){appui("delaic","precise");$("#heure").value=v;return true;}
   if(c.t==="gcs"){$("#gy").value=String(v.y);$("#gv").value=String(v.v);$("#gm").value=String(v.m);return true;}
   if(c.t==="gly"){$("#gly").value=fr2(v.n);$("#glyu").value=v.u;return true;}
+  if(c.t==="route"){if(S.type!=="ROUTIER")applyType("ROUTIER",true);return true;}   // même effet que l'appui sur « Routier »
   if(c.t==="bool"){return appui(c.g,c.bv);}
   if(c.t==="pbs"){pbs=pbs.filter(x=>x.p||x.a).concat(v.filter(x=>!pbs.some(y=>y.p===x.p&&y.a===x.a)));if(!pbs.length)pbs=[{p:"",a:""}];buildPbs();return true;}
   if(c.t==="hist"){
@@ -2698,7 +2719,7 @@ function dicReporter(){
   if(!dicProp)return;
   const gardes=$$("#dicCtl input:checked").map(b=>dicProp.items[+b.dataset.i]).filter(Boolean);
   // la nature d'abord : elle change les puces du motif, et efface une précision qui ne lui correspond plus
-  const rang=it=>it.c.t==="nature"?0:it.c.k==="nature_libre"?1:2;
+  const rang=it=>it.c.t==="route"?-1:it.c.t==="nature"?0:it.c.k==="nature_libre"?1:2;
   let n=0;
   gardes.sort((a,b)=>rang(a)-rang(b)).forEach(it=>{
     if(it.c.k==="nature_libre"&&gardes.some(x=>x.c.t==="nature"))return;

@@ -578,6 +578,57 @@ with sync_playwright() as pw:
     pd.evaluate("""(()=>{dicProp=dicLire(JSON.stringify({cases:{antecedents:["Diabète","arthrose"]}}),dicCases());dicAfficher();dicReporter();})()""")
     verifier("Antécédents dictés : la puce « diabète » est cochée, « arthrose » va dans le texte libre",
              pd.evaluate("[multi('atcd-c').join('+'),raw('atcd')]"), ["diabète", "arthrose"])
+    # ── accident de la route dicté : le programme passe en secours routier ; sinon il reste en secours à personne
+    pd.evaluate("reinitialiser();rendre()")
+    verifier("Avant la dictée : secours à personne", pd.evaluate("S.type"), "SAP")
+    lire = """r=>{dicProp=dicLire(JSON.stringify(r),dicCases());dicAfficher();
+      return [[...document.querySelectorAll('#dicCtl .dci')].map(x=>x.querySelector('b').textContent+' = '+x.querySelector('span').childNodes[1].textContent),
+              [...document.querySelectorAll('#dicCtl .dcn')].map(x=>x.textContent).join(' | ')];}"""
+    sap = pd.evaluate(lire, {"cases": {"sexe": "Femme", "age": 30, "nature": "Malaise", "lieu": "hors agglomération"}, "doutes": [], "non_classe": []})
+    verifier("Dictée sans accident de la route : pas de bascule proposée, un lieu propre au routier est refusé",
+             [sap[0], "Lieu : hors agglomération — valeur non prévue" in sap[1]], [["Sexe = Femme", "Âge = 30 ans", "Nature = Malaise"], True])
+    pd.evaluate("dicReporter()")
+    verifier("Dictée sans accident de la route : le programme reste en secours à personne", pd.evaluate("[S.type,motif]"), ["SAP", "malaise"])
+    pd.evaluate("reinitialiser();rendre()")
+    route = pd.evaluate(lire, {"cases": {
+        "accident_route": True, "nature": "Accident de la route", "sexe": "Homme", "age": 40, "categorie": "UA", "vehicule": "un véhicule léger", "antagoniste": "un poids lourd",
+        "lieu": "hors agglomération", "dans_vehicule": "incarcérée", "commune": "Châteaubernard", "demande_codis": ["SMUR", "VSR"], "reconnaissance": ["reco"],
+        "actions_route_en_cours": ["pec"], "actions_route_realisees": ["site", "vehic"], "h_cin": ["déformation importante du véhicule", "absence de ceinture"]},
+        "doutes": [], "non_classe": []})
+    verifier("Accident de la route dicté : la bascule en secours routier est proposée en tête, avec les cases du routier",
+             route[0], ["Type d'intervention = Secours routier (accident de la route)", "Sexe = Homme", "Âge = 40 ans", "Nature = Accident de la route",
+                        "Catégorie de la victime = UA · urgence absolue", "Commune = Châteaubernard", "Lieu = hors agglomération", "Demande au CODIS = SMUR, VSR",
+                        "Véhicule en cause = un véhicule léger", "Antagoniste = un poids lourd", "Dans le véhicule = Incarcérée",
+                        "Reconnaissance (routier) = Poursuivons reconnaissance", "Actions en cours (routier) = Prise en charge victime(s)",
+                        "Actions déjà réalisées (routier) = Sécurisation du site, Sécurisation du véhicule",
+                        "Cinétique observée = Véhicule très déformé, Pas de ceinture"])
+    verifier("Accident de la route dicté : collision et cinétique non dictées sont signalées à vérifier",
+             "Collision ou cinétique non dictée : le secours routier part avec « frontale » et « forte »" in route[1], True)
+    pd.evaluate("dicReporter()")
+    verifier("Report : le programme est passé en secours routier, les cases du routier sont remplies",
+             pd.evaluate("[S.type,motif,one('titrec'),one('vsit'),multi('actR').join('+'),multi('actRf').join('+'),multi('recoR').join(''),one('ctxlieu'),multi('h_cin').join('+'),raw('vehicA'),raw('antag')]"),
+             ["ROUTIER", "trauma", "accident de la voie publique", "incarcérée", "pec", "site+vehic", "reco", "hors agglomération",
+              "déformation importante du véhicule+absence de ceinture", "un véhicule léger", "un poids lourd"])
+    pd.locator(".carte[data-e=ambiance]").click()
+    amb = pd.input_value("#out")
+    verifier("Report : le message d'ambiance routier se construit sans ressaisie",
+             [x in amb for x in ("Je demande : SMUR et VSR", "Accident à forte cinétique", "sur la commune de Châteaubernard",
+                                 "un accident de la circulation hors agglomération mettant en cause un véhicule léger dans une collision frontale contre un poids lourd",
+                                 "La victime est incarcérée", "Bilan humain provisoire : 1 victime UA", "Sécurisation du site et sécurisation du véhicule réalisées",
+                                 "Poursuivons reconnaissance", "Nous sommes en cours de prise en charge de la victime")], [True] * 9)
+    pd.locator("#aHome").click()
+    suite = pd.evaluate(lire, {"cases": {"accident_route": True, "fc": 120, "collision": "latérale", "cinetique": "moyenne"}, "doutes": [], "non_classe": []})
+    verifier("Deuxième dictée, déjà en secours routier : la bascule n'est plus proposée, les nouvelles valeurs complètent",
+             suite[0], ["Collision = latérale", "Cinétique = moyenne", "Fréquence cardiaque = 120 par minute"])
+    pd.evaluate("dicReporter()")
+    verifier("Deuxième dictée : ce qui avait été dicté avant est conservé",
+             pd.evaluate("[S.type,raw('collision'),raw('cinetique'),raw('fc'),raw('age'),one('vsit'),raw('vehicA')]"),
+             ["ROUTIER", "latérale", "moyenne", "120", "40", "incarcérée", "un véhicule léger"])
+    pd.evaluate("reinitialiser();rendre()")
+    seule = pd.evaluate(lire, {"cases": {"nature": "Accident de la route"}, "doutes": [], "non_classe": []})
+    verifier("Nature « Accident de la route » sans autre précision : la bascule est proposée quand même",
+             seule[0], ["Type d'intervention = Secours routier (accident de la route)", "Nature = Accident de la route"])
+    pd.evaluate("dicProp=null;dicAfficher();applyType('SAP',true);reinitialiser();rendre()")
     verifier("Dictée : aucune erreur JavaScript", json.dumps(ed), "[]")
     pd.close()
 
