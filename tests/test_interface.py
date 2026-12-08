@@ -518,6 +518,62 @@ with sync_playwright() as pw:
     pd.wait_for_selector("#ngrid button", state="attached")
     verifier("Le texte dicté est gardé si le programme se ferme, effacé par une nouvelle intervention",
              [pd.evaluate("raw('dicTxt')"), pd.evaluate("(()=>{reinitialiser();return raw('dicTxt');})()")], ["température 38 5", ""])
+    # ── dictée complète : variantes d'écriture tolérées, adresse indiquée, histoire du motif, signes recherchés, gestes
+    pd.locator("#dicBtn").click()
+    pd.fill("#dicTxt", "une dame de 82 ans a fait un malaise nous sommes bien à l'adresse indiquée")
+    rep["corps"] = json.dumps({"cases": {
+        "victime": {"sexe": "féminin", "age": "82 ans"}, "nature": "Malaise", "adresse_indiquee": True, "tension": "9/5", "fc": 110,
+        "h_pc": "perte de connaissance brève avec retour spontané", "h_avant": ["sueurs", "nausées", "vertige"], "h_ctx": "station debout prolongée.",
+        "h_saig": "pas de saignement extériorisé", "signes_absents": ["douleur dans la poitrine", "fièvre"], "signes_presents": ["vomissements", "toux"],
+        "seuils": ["beta"], "allergies": "aucune connue", "problemes_traites": [{"constate": "malaise avec pâleur", "fait": "allongée jambes surélevées"}],
+        "devenir": "transport", "vecteur": "VSAV", "destination": "les urgences du CH Cognac", "impression": "elle récupère bien"},
+        "doutes": [], "non_classe": []}, ensure_ascii=False)
+    pd.locator("#dicGo").click()
+    pd.wait_for_selector("#dicCtl .dci")
+    cs = demandes[-1]["corps"]["system"]
+    verifier("Consigne : tout ranger, comprendre le langage courant, questions de l'histoire par motif, codes donnés avec leur libellé",
+             [x in cs for x in ("rien de ce qu'il a dit ne doit disparaître", "« une dame »", '"adresse_indiquee"', "Motif « Malaise », pour la nature ACR, Malaise",
+                                '"h_pc" (Perte de connaissance initiale (PCI))', '"signes_presents" et "signes_absents"', '"lsp" (Laissée sur place)',
+                                '"beta" (Bêtabloquant)', '"problemes_traites"', '"collision"', "N'invente aucune valeur")],
+             [True] * 11)
+    lignes = pd.evaluate("[...document.querySelectorAll('#dicCtl .dci')].map(l=>l.querySelector('b').textContent+' = '+l.querySelector('span').childNodes[1].textContent)")
+    verifier("Contrôle complet : sexe et âge écrits autrement, tension « 9/5 », adresse indiquée, histoire, signes, gestes, devenir",
+             lignes, ["Sexe = Femme", "Âge = 82 ans", "Nature = Malaise", "Adresse = celle indiquée au départ", "Fréquence cardiaque = 110 par minute",
+                      "Tension systolique = 90 mmHg", "Tension diastolique = 50 mmHg", "Allergies = aucune connue", "Terrain qui décale les seuils = Bêtabloquant",
+                      "Problèmes traités = malaise avec pâleur → allongée jambes surélevées", "Mon impression = elle récupère bien",
+                      "Devenir de la victime = Transportée", "Vecteur de transport = VSAV", "Destination = les urgences du CH Cognac",
+                      "Perte de connaissance initiale (PCI) = Oui, brève, reprise spontanée", "Juste avant = Sueurs, Nausées", "Contexte = station debout prolongée",
+                      "Signes présents = vomissements", "Signes absents = douleur dans la poitrine, fièvre"])
+    note = pd.locator("#dicCtl .dcn").last.inner_text()
+    verifier("Contrôle complet : ce qui ne correspond pas au motif ou à la liste est signalé, rien ne disparaît",
+             ["Juste avant : vertige — valeur non prévue" in note, "h_saig : pas de saignement extériorisé — question d'un autre motif que « Malaise »" in note,
+              "Signes présents : toux — signe non prévu pour ce motif" in note], [True, True, True])
+    pd.locator("#dicOk").click()
+    pd.wait_for_selector("#v-accueil:not([hidden])")
+    verifier("Report complet : victime, adresse indiquée, tension, histoire du malaise, signes, seuils, gestes et devenir sont dans les cases",
+             pd.evaluate("""[raw('sexe'),raw('age'),motif,one('titrec'),multi('adrind').join(''),raw('pas'),raw('pad'),one('h_pc'),multi('h_avant').join('+'),raw('h_ctx'),
+               [...document.querySelectorAll('.neg')].map(r=>r.querySelector('button').dataset.st).join(''),multi('modif').join('+'),raw('allerg'),
+               JSON.stringify(pbs),one('devenir'),raw('vect'),raw('dest'),raw('conclu')]"""),
+             ["Femme", "82", "malaise", "malaise", "1", "90", "50", "perte de connaissance brève avec retour spontané", "sueurs+nausées", "station debout prolongée",
+              "10001020", "beta", "aucune connue", '[{"p":"malaise avec pâleur","a":"allongée jambes surélevées"}]', "transport", "VSAV", "les urgences du CH Cognac", "elle récupère bien"])
+    pd.locator(".carte[data-e=ambiance]").click()
+    verifier("Report complet : le message d'ambiance dit le sexe, l'âge et l'adresse indiquée, sans rien à ressaisir",
+             [x in pd.input_value("#out") for x in ("à l'adresse indiquée", "un malaise chez une femme de 82 ans")] + ["[adresse]" in pd.input_value("#out")],
+             [True, True, False])
+    verifier("Report complet : l'annonce SAMU reprend la victime, la tension convertie et l'histoire",
+             [x in pd.evaluate("bAnnonce()") for x in ("Femme de 82 ans", "pour malaise", "90 sur 50")]
+             + ["perte de connaissance brève" in pd.evaluate("JSON.stringify(reserve())") + pd.evaluate("bAnnonce()")], [True, True, True, True])
+    pd.locator("#aHome").click()
+    pd.add_init_script("window.__copie=null;")
+    pd.evaluate("window.__copie=null;try{navigator.clipboard.writeText=t=>{window.__copie=t;return Promise.resolve();};}catch(e){}")
+    pd.locator("#dicBtn").click()
+    pd.locator("#dicDet").click()
+    detail = pd.evaluate("window.__copie") or ""
+    verifier("Détail du dernier rangement : le texte dicté et la réponse de Claude se copient pour correction",
+             [visible(pd, "#dicDet"), detail.startswith("Texte dicté :\nune dame de 82 ans"), "Réponse de Claude :" in detail, '"adresse_indiquee": true' in detail],
+             [True, True, True, True])
+    pd.evaluate("reinitialiser();majDicDet()")
+    verifier("Détail du dernier rangement : effacé par une nouvelle intervention", [visible(pd, "#dicDet"), pd.evaluate("!!S.dicDernier")], [False, False])
     # un antécédent dicté coche sa puce quand elle existe pour le motif, sinon il va dans le texte libre
     pd.evaluate("""(()=>{dicProp=dicLire(JSON.stringify({cases:{antecedents:["Diabète","arthrose"]}}),dicCases());dicAfficher();dicReporter();})()""")
     verifier("Antécédents dictés : la puce « diabète » est cochée, « arthrose » va dans le texte libre",

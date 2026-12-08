@@ -978,6 +978,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
     <textarea id="dicTxt" placeholder="Je suis face à une femme de 74 ans qui présente une brûlure sur le dos de la main gauche. Tension 14/8, pouls à 97…"></textarea>
     <button class="btn" id="dicGo" style="margin-top:10px">Ranger dans les cases</button>
     <div id="dicMsg"></div>
+    <button class="btn2" id="dicDet" hidden>Copier le détail du dernier rangement</button>
   </div></div>
   <div class="sec" id="dicCtlBox" hidden><div class="sh">Contrôle avant report</div><div class="bd">
     <span class="mini">Décochez ce qui est faux. Rien n'est reporté tant que vous n'avez pas validé.</span>
@@ -1003,7 +1004,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.08c";
+const VERSION="2026.12.08d";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -2434,12 +2435,19 @@ function dicCases(){
     plus("etat","État de la victime","aggrav"),
     txt("constat","Constat","aggravlib","ce que présente la victime, avec son article : « une brûlure sur le dos de la main gauche », « une déformation du poignet droit »"),
     txt("commune","Commune","commune"),
-    txt("adresse","Adresse","adresse"),
+    {k:"adresse_indiquee",l:"Adresse",t:"bool",g:"adrind",bv:"1",oui:"celle indiquée au départ",d:"true s'il dit être à l'adresse indiquée, à l'adresse du départ ou de l'appel"},
+    txt("adresse","Adresse","adresse","seulement si une autre adresse est dictée"),
     une("lieu","Lieu","ctxlieu"),
     txt("lieu_precision","Précision du lieu","ctxdet","« 2e étage sans ascenseur »"),
     plus("sur_les_lieux","Déjà sur les lieux","surlieux"),
     plus("demande_codis","Demande au CODIS","renf","renforts demandés au CODIS"),
     plus("actions","Actions en cours","actS"),
+    txt("vehicule","Véhicule en cause","vehicA","accident de la route : « un véhicule léger », « une moto »"),
+    txt("antagoniste","Antagoniste","antag","accident de la route : ce contre quoi il y a eu collision, « un poids lourd »"),
+    {k:"collision",l:"Collision",t:"sel",id:"collision",v:[...$("#collision").options].map(o=>o.value).filter(Boolean),d:"accident de la route"},
+    {k:"cinetique",l:"Cinétique",t:"sel",id:"cinetique",v:[...$("#cinetique").options].map(o=>o.value).filter(Boolean),d:"accident de la route"},
+    une("dans_vehicule","Dans le véhicule","vsit","accident de la route"),
+    une("energie","Énergie du véhicule","energ"),
     {k:"depuis_minutes",l:"Depuis",t:"delai",d:"durée écoulée depuis le début des signes, en minutes (« depuis une heure » = 60)"},
     {k:"heure_debut",l:"Heure de début",t:"heure",d:"heure de début des signes si elle est dite, au format \"HH:MM\""},
     num("spo2","SpO₂","spo2",50,100,"%","saturation"),
@@ -2474,33 +2482,66 @@ function dicCases(){
     plus("facteurs","Facteurs aggravants","fagg"),
     txt("facteurs_autres","Autre facteur aggravant","fagglib"),
     plus("mode_vie","Mode de vie","vie"),
+    txt("mode_vie_precision","Précision du mode de vie","viecontexte"),
+    plus("seuils","Terrain qui décale les seuils","modif"),
+    {k:"problemes_traites",l:"Problèmes traités",t:"pbs",d:"liste d'objets {\"constate\":\"…\",\"fait\":\"…\"} : ce qui a été constaté et le geste réalisé par l'équipage (« brûlure du dos de la main » / « refroidissement à l'eau »)"},
     txt("histoire","Histoire","histlibre","ce qui s'est passé, en une phrase, dans l'ordre"),
-    plus("demande_samu","Demande au SAMU","dem")
+    plus("demande_samu","Demande au SAMU","dem"),
+    txt("demande_precision","Précision de la demande au SAMU","demdet"),
+    txt("impression","Mon impression","conclu","son impression d'ensemble, s'il la donne"),
+    txt("gestes_avant","Gestes en cours à notre arrivée","gestes","qui faisait quoi avant l'arrivée des secours"),
+    plus("actions_realisees","Réalisé par les sapeurs-pompiers","actFin"),
+    une("medecin","Médecin sur les lieux","medqui"),
+    une("devenir","Devenir de la victime","devenir"),
+    txt("vecteur","Vecteur de transport","vect","« VSAV », « SMUR »"),
+    txt("destination","Destination","dest","« les urgences du CH Cognac »"),
+    une("fin","Où en est l'intervention","finInter")
   ];
+}
+// Les questions de l'histoire et les signes recherchés changent avec le motif, donc avec la nature
+const dicChamps=m=>MOTIFS[m].hist.map(filtreRoute).filter(Boolean);
+const dicValsChamp=f=>(f.v||[]).map(v=>Array.isArray(v)?v[1]:v).filter(v=>v&&v.indexOf("__")!==0);
+const dicLibChamp=(f,x)=>{const v=(f.v||[]).find(v=>(Array.isArray(v)?v[1]:v)===x);return v?cap(Array.isArray(v)?v[0]:v):x;};
+function dicMotifVise(cases){
+  const n=cases&&cases.nature&&NATS.find(x=>x[0].toLowerCase()===String(cases.nature).trim().toLowerCase());
+  if(n)return n[1];
+  if(cases&&cases.nature_libre)return motif!=="autre"&&motif!=="trauma"?"autre":motif;
+  return motif;
 }
 function dicConsigne(C){
   const q=v=>'"'+v+'"';
+  // un code court (« lsp », « bpco ») est donné avec son libellé
+  const avecLib=(v,lib)=>q(v)+(/^[A-Za-z_]{1,12}$/.test(v)&&lib&&lib.toLowerCase()!==v.toLowerCase()?" ("+lib+")":"");
+  const forme=(t,vals,u)=>t==="num"?"nombre"+(u?" ("+u+")":""):t==="txt"?"texte court"
+    :t==="multi"?"liste de valeurs parmi : "+vals.join(" | "):vals?"une valeur parmi : "+vals.join(" | "):"";
   const lignes=C.map(c=>{
-    const f=c.t==="num"?"nombre"+(c.u?" ("+c.u+")":""):c.t==="txt"?"texte court"
-      :c.t==="multi"?"liste de valeurs parmi : "+c.v.map(q).join(" | ")
-      :c.v?"une valeur parmi : "+c.v.map(q).join(" | "):"";
+    const vals=c.v?c.v.map(v=>c.g?avecLib(v,dicLib(c.g,v)):q(v)):null,f=forme(c.t==="multi"?"multi":c.t==="num"||c.t==="txt"?c.t:"",vals,c.u);
     return'- "'+c.k+'" ('+c.l+')'+(f?" : "+f:"")+(c.d?" — "+c.d:"");});
+  const parMotif={};NATS.forEach(n=>{(parMotif[n[1]]=parMotif[n[1]]||[]).push(n[0]);});
+  const hist=Object.keys(MOTIFS).map(m=>{
+    const L=dicChamps(m).map(f=>'- "'+f.id+'" ('+f.l+') : '+forme(f.t,f.t==="txt"?null:dicValsChamp(f).map(q))+(f.t==="txt"&&f.ph?" — "+f.ph:""));
+    const neg=MOTIFS[m].neg.map(q).join(" | ");
+    return"Motif « "+MOTIFS[m].nom+" »"+(parMotif[m]?", pour la nature "+parMotif[m].join(", "):m==="autre"?", pour une \"nature_libre\"":"")+" :\n"+L.join("\n")+
+      (neg?'\n- "signes_presents" et "signes_absents" (signes recherchés) : deux listes de valeurs parmi : '+neg:"");
+  });
   return"Tu aides un sapeur-pompier, chef d'agrès d'une ambulance (VSAV), en intervention de secours à personne. Il vient de dicter à voix haute, en vrac, ce qu'il constate. Le texte sort d'une reconnaissance vocale : il contient des erreurs de transcription (« pou » pour pouls, « sat » pour saturation, « 14 huit » pour une tension de 14/8) et sa ponctuation n'est pas fiable.\n\n"+
-  "Ton travail : ranger chaque information dans la bonne case de son programme. Tu ne complètes rien et tu ne déduis rien : seulement ce qui a été dit.\n\n"+
+  "Ton travail : décortiquer tout ce qu'il a dit et remplir toutes les cases concernées de son programme, pour qu'il n'ait rien à ressaisir. Une même phrase peut remplir plusieurs cases. Chaque information dictée doit se retrouver dans une case, ou à défaut dans \"non_classe\" : rien de ce qu'il a dit ne doit disparaître.\n\n"+
   "Réponds par un objet JSON et rien d'autre, sans Markdown, de cette forme :\n"+
   "{\"cases\":{},\"doutes\":[],\"non_classe\":[]}\n\n"+
-  "- \"cases\" : les cases remplies, parmi la liste ci-dessous. Omets toute case dont rien n'a été dit. Pour une case à valeurs imposées, recopie la valeur exactement comme elle est écrite dans la liste.\n"+
+  "- \"cases\" : un objet à plat, dont les clés sont celles de la liste ci-dessous. Omets toute case dont rien n'a été dit. Pour une case à valeurs imposées, recopie la valeur exactement comme elle est écrite dans la liste.\n"+
   "- \"doutes\" : une phrase courte par information que tu as dû interpréter (mot mal transcrit, chiffre ambigu, unité supposée). Un chiffre douteux va quand même dans sa case, et tu le signales ici.\n"+
   "- \"non_classe\" : les informations dictées qui n'entrent dans aucune case, en quelques mots chacune.\n\n"+
   "Règles :\n"+
-  "- N'invente aucune valeur. Une constante qui n'a pas été dite n'apparaît pas.\n"+
+  "- Comprends le langage courant : « une dame », « elle », « ce monsieur », « un garçon » donnent le sexe ; « nous sommes bien à l'adresse indiquée » remplit \"adresse_indiquee\" ; « pas d'allergie connue » remplit \"allergies\" ; « elle ne prend aucun traitement » remplit \"traitements\".\n"+
+  "- N'invente aucune valeur : une constante, un antécédent ou un signe qui n'a pas été dit n'apparaît pas.\n"+
   "- Pas de diagnostic : des signes et des faits, avec les mots du sapeur-pompier.\n"+
   "- Ne recopie aucun nom de personne ; s'il en dicte un, ignore-le.\n"+
   "- Une tension dictée « 14/8 », « 14 8 » ou « 14 sur 8 » vaut 140 et 80.\n"+
   "- \"nature\" ou \"nature_libre\" dit ce qui est constaté, et \"constat\" ne le répète pas. Une lésion unique va dans \"nature_libre\" avec sa localisation (« brûlure du dos de la main gauche ») ; \"constat\" ne sert qu'à ce que la victime présente en plus.\n"+
   "- Les textes libres sont courts, en minuscules, sans point final.\n"+
   "- \"categorie\", \"anticoagulant\", \"demande_codis\" et \"demande_samu\" ne se remplissent que si c'est dit explicitement.\n\n"+
-  "Cases :\n"+lignes.join("\n");
+  "Cases :\n"+lignes.join("\n")+"\n\n"+
+  "Questions de l'histoire. Elles dépendent du motif, donc de la nature retenue : n'utilise que les cases du motif qui correspond à la nature.\n\n"+hist.join("\n\n");
 }
 // Contrôle de la réponse : chaque valeur est vérifiée ; ce qui ne passe pas rejoint la liste « non rangé »
 function dicLire(rep,C){
@@ -2513,8 +2554,16 @@ function dicLire(rep,C){
   const nb=x=>{const n=parseFloat(String(x).replace(",","."));return isNaN(n)?null:n;};
   const canon=(v,l)=>l.find(y=>y.toLowerCase()===String(v).trim().toLowerCase());
   const rejet=(c,v,pourquoi)=>non.push(c.l+" : "+(typeof v==="object"?JSON.stringify(v):v)+" — "+pourquoi);
-  const annexes=["age_unite","glycemie_unite"];
-  Object.keys(cases).forEach(k=>{if(!annexes.includes(k)&&!C.some(c=>c.k===k))non.push(k+" : "+JSON.stringify(cases[k])+" — case inconnue");});
+  const annexes=["age_unite","glycemie_unite","signes_presents","signes_absents"];
+  const connue=k=>annexes.includes(k)||C.some(c=>c.k===k)||/^h_/.test(k);
+  // réponse rangée par rubriques (« victime », « constantes ») : ses cases sont remontées d'un niveau
+  Object.keys(cases).forEach(k=>{const v=cases[k];
+    if(!connue(k)&&v&&typeof v==="object"&&!Array.isArray(v)){Object.keys(v).forEach(x=>{if(cases[x]==null)cases[x]=v[x];});delete cases[k];}});
+  if(cases.tension!=null&&cases.pas==null){const t=String(typeof cases.tension==="object"?JSON.stringify(cases.tension):cases.tension).match(/(\d+(?:[.,]\d+)?)\D+(\d+(?:[.,]\d+)?)/);
+    if(t){cases.pas=t[1];cases.pad=t[2];delete cases.tension;}}
+  const SEXES={f:"Femme",femme:"Femme","féminin":"Femme",feminin:"Femme",fille:"Femme",dame:"Femme",h:"Homme",m:"Homme",homme:"Homme",masculin:"Homme","garçon":"Homme",garcon:"Homme",monsieur:"Homme"};
+  if(cases.sexe!=null){const x=SEXES[String(cases.sexe).trim().toLowerCase()];if(x)cases.sexe=x;}
+  Object.keys(cases).forEach(k=>{if(!connue(k))non.push(k+" : "+JSON.stringify(cases[k])+" — case inconnue");});
   C.forEach(c=>{
     const v=cases[c.k];if(v==null||v===""||(Array.isArray(v)&&!v.length))return;
     const it={c,v:null,aff:""};
@@ -2552,6 +2601,12 @@ function dicLire(rep,C){
       it.v={n,u};it.aff=fr2(n)+" "+({mg:"mg/dL",mmol:"mmol/L"}[u]||"g/L");
     }else if(c.t==="atcd"){
       const l=liste(v);if(!l.length)return;it.v=l;it.aff=l.join(", ");
+    }else if(c.t==="bool"){
+      if(!(v===true||/^(true|oui|vrai|1)$/i.test(String(v).trim())))return;
+      it.v=true;it.aff=c.oui||"oui";
+    }else if(c.t==="pbs"){
+      const l=(Array.isArray(v)?v:[v]).map(x=>typeof x==="object"&&x?{p:String(x.constate||x.probleme||"").trim(),a:String(x.fait||x.action||"").trim()}:{p:String(x).trim(),a:""}).filter(x=>x.p||x.a);
+      if(!l.length)return;it.v=l;it.aff=l.map(x=>x.p+(x.a?" → "+x.a:"")).join(" ; ");
     }
     // ce que la case contient déjà et que la dictée remplacerait
     let cur="",neuf="",aff="";
@@ -2563,6 +2618,24 @@ function dicLire(rep,C){
     else if(c.t==="sel"){cur=$("#"+c.id).value;neuf=it.v;aff=cur;}
     if(cur&&cur!==neuf)it.deja=aff;
     items.push(it);
+  });
+  // questions de l'histoire : celles du motif que la nature retenue donnera
+  const mv=dicMotifVise(cases),champs=dicChamps(mv);
+  Object.keys(cases).filter(k=>/^h_/.test(k)).forEach(k=>{
+    const v=cases[k],f=champs.find(x=>x.id===k),c={k,l:f?f.l:k,t:"hist",f};
+    if(v==null||v===""||(Array.isArray(v)&&!v.length))return;
+    if(!f)return rejet(c,v,"question d'un autre motif que « "+MOTIFS[mv].nom+" »");
+    if(f.t==="txt"){const t=String(v).trim().replace(/[.\s]+$/,"").slice(0,220);if(t)items.push({c,v:t,aff:t});return;}
+    const ok=dicValsChamp(f),bons=[];
+    liste(v).forEach(y=>{const x=canon(y,ok);if(x){if(!bons.includes(x))bons.push(x);}else rejet(c,y,"valeur non prévue");});
+    if(!bons.length)return;
+    if(f.t==="one")bons.length=1;
+    items.push({c,v:bons,aff:bons.map(x=>dicLibChamp(f,x)).join(", ")});
+  });
+  [["signes_presents","Signes présents",2],["signes_absents","Signes absents",1]].forEach(([k,l,st])=>{
+    const c={k,l,t:"neg",st},bons=[];
+    liste(cases[k]).forEach(y=>{const x=canon(y,MOTIFS[mv].neg);if(x){if(!bons.includes(x))bons.push(x);}else rejet(c,y,"signe non prévu pour ce motif");});
+    if(bons.length)items.push({c,v:bons,aff:bons.join(", ")});
   });
   return{items,doutes,non};
 }
@@ -2604,6 +2677,13 @@ function dicPoser(it){
   if(c.t==="heure"){appui("delaic","precise");$("#heure").value=v;return true;}
   if(c.t==="gcs"){$("#gy").value=String(v.y);$("#gv").value=String(v.v);$("#gm").value=String(v.m);return true;}
   if(c.t==="gly"){$("#gly").value=fr2(v.n);$("#glyu").value=v.u;return true;}
+  if(c.t==="bool"){return appui(c.g,c.bv);}
+  if(c.t==="pbs"){pbs=pbs.filter(x=>x.p||x.a).concat(v.filter(x=>!pbs.some(y=>y.p===x.p&&y.a===x.a)));if(!pbs.length)pbs=[{p:"",a:""}];buildPbs();return true;}
+  if(c.t==="hist"){
+    if(c.f.t==="txt"){const e=$("#"+c.k);if(!e)return false;e.value=v;return true;}
+    return v.map(x=>appui(c.k,x)).some(Boolean);}
+  if(c.t==="neg"){
+    return v.map(x=>{const i=MOTIFS[motif].neg.indexOf(x),b=i<0?null:$('.neg[data-neg="'+i+'"] button');if(!b)return false;majNeg(b,c.st);return true;}).some(Boolean);}
   if(c.t==="atcd"){
     const reste=[];
     v.forEach(x=>{const b=$$("#atcd-c .chip").find(y=>(y.dataset.v||"").toLowerCase()===x.toLowerCase());
@@ -2636,6 +2716,7 @@ $("#dicGo").onclick=async()=>{
   dicMsg("",false);dicProp=null;dicAfficher();
   try{
     const C=dicCases(),rep=await claudeDemande(cle,dicConsigne(C),[{type:"text",text:"Texte dicté :\n"+txt}]);
+    S.dicDernier={t:txt,r:rep};majDicDet();
     const P=dicLire(rep,C);
     if(!P)throw new Error("réponse illisible");
     dicProp=P;dicAfficher();
@@ -2645,6 +2726,8 @@ $("#dicGo").onclick=async()=>{
   }
   b.disabled=false;b.textContent="Ranger dans les cases";
 };
+function majDicDet(){const b=$("#dicDet");if(b)b.hidden=!(S.dicDernier&&S.dicDernier.r);}
+$("#dicDet").onclick=()=>copier("Texte dicté :\n"+S.dicDernier.t+"\n\nRéponse de Claude :\n"+S.dicDernier.r,"Détail copié : à coller dans la conversation");
 $("#dicOk").onclick=dicReporter;
 $("#dicNon").onclick=()=>{dicProp=null;dicAfficher();toast("Rien n'a été reporté");};
 
@@ -4208,7 +4291,7 @@ function initV2(){
   autres.parentNode.insertBefore(etatVic,autres);
   $$(".carte,.acc-outils button").forEach(b=>b.onclick=()=>ecranV2(b.dataset.e));
   $("#aHome").onclick=()=>ecranV2("accueil");
-  $("#dicBtn").onclick=()=>ecranV2("dictee");
+  $("#dicBtn").onclick=()=>{majDicDet();ecranV2("dictee");};
   $("#passeV2").onclick=()=>passer(S.msg==="cr"?"cr":"ambiance");
   $("#passeS").onclick=()=>passer("samu");
   // Un complément passé se compte : la liste des demandes déjà faites s'allonge
