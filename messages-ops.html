@@ -274,6 +274,9 @@ details.sub[open]>summary::before{content:"－ "}
 .qc>span{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .qc input{text-align:center;font-family:var(--mono);font-size:21px;padding:9px 4px}
 .qc .q{text-align:center;font-style:normal;font-size:10.5px;min-height:2.5em}
+.qc output{display:block;text-align:center;font-family:var(--mono);font-size:21px;padding:9px 4px;
+  border:1px dashed var(--border);border-radius:8px;color:var(--text);background:transparent}
+#o2:disabled{opacity:.45}
 .nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 14px}
 .nav button{border-radius:var(--r);padding:15px 6px;font-size:15px;font-weight:800;cursor:pointer;
   background:var(--s2);border:1px solid var(--border);color:var(--text);min-height:54px}
@@ -555,10 +558,15 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
     <label class="qc"><span>FR</span><input type="number" id="fr" inputmode="numeric" enterkeyhint="next"><i class="q x" id="q-fr">—</i></label>
     <label class="qc"><span>PA syst.</span><input type="number" id="pas" inputmode="numeric" enterkeyhint="next"><i class="q x" id="q-pa">—</i></label>
     <label class="qc"><span>PA diast.</span><input type="number" id="pad" inputmode="numeric" enterkeyhint="done"><i class="q x"></i></label>
-    <label class="qc"><span>O₂ L/min</span><input type="number" id="o2" inputmode="numeric"><i class="q x"></i></label>
+    <div class="qc"><span>PAM mmHg</span><output id="pam" for="pas pad">—</output><i class="q x">calculée</i></div>
   </div>
-  <select id="disp" aria-label="Dispositif d'oxygène" style="margin-top:8px"><option value="">Dispositif d'oxygène : aucun, mesure en air ambiant</option><option value="masque à haute concentration">Masque à haute concentration</option><option value="masque simple">Masque simple</option><option value="lunettes">Lunettes</option><option value="insufflateur">Insufflateur</option></select>
-  <span class="mini">Débit et dispositif décrivent l'oxygène que reçoit la victime au moment où vous relevez la SpO₂, que vous l'ayez posé ou qu'il soit déjà en place (oxygène à domicile). L'annonce dira « saturée à 92 % sous 9 litres au masque à haute concentration ». Débit vide : la mesure est annoncée en air ambiant.</span>
+  <div class="row" id="o2row" style="margin-top:8px">
+    <select id="disp" aria-label="Oxygène au moment de la mesure" style="flex:3"><option value="">En air ambiant</option><option value="masque à haute concentration">Masque à haute concentration</option><option value="masque simple">Masque simple</option><option value="lunettes">Lunettes</option><option value="insufflateur">Insufflateur</option></select>
+    <input type="number" id="o2" inputmode="numeric" placeholder="débit" aria-label="Débit d'oxygène en litres par minute" style="text-align:center" disabled>
+    <span class="mini" style="flex:0 0 auto;align-self:center;margin:0">L/min</span>
+  </div>
+  <span class="mini">Oxygène que reçoit la victime au moment où vous relevez la SpO₂, que vous l'ayez posé ou qu'il soit déjà en place (oxygène à domicile). Sans dispositif, la mesure est annoncée en air ambiant ; avec, l'annonce dira « saturée à 92 % sous 9 litres au masque à haute concentration ».</span>
+  <span class="mini">PAM : pression artérielle moyenne, calculée seule à partir des deux tensions — (systolique + 2 × diastolique) / 3.</span>
   <span class="mini">Le curseur passe seul au champ suivant dès que la valeur est complète.</span>
 
   <div class="f"><span class="gl">Glasgow <b id="gcs" style="color:var(--acc);font-size:15px;margin-left:6px">—</b> <i class="q x" id="q-gcs" style="font-style:normal;margin-left:6px">—</i></span>
@@ -967,7 +975,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.11.28c";
+const VERSION="2026.12.08a";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -1295,10 +1303,10 @@ function qual(par,v){
     if(v>=8)return{m:"bradypnéique à "+v,a:true};
     return{m:"bradypnéique à "+v+", en défaillance ventilatoire",a:true};
   case"spo2":{
-    const o2=val("o2"), sup=o2?("sous "+o2+" litres"+($("#disp").value?" au "+$("#disp").value:"")):"en air ambiant";
+    const o2=val("o2"), sup=oxygeneTxt(" litres");
     if(mod("bpco")){
       if(v>=88&&v<=92)return{m:"saturé à "+v+" % "+sup+", dans sa cible de BPCO",a:false};
-      if(v>92&&o2)return{m:"saturé à "+v+" % "+sup+", au-dessus de la cible de 88 à 92 %",a:true};
+      if(v>92&&(o2||$("#disp").value))return{m:"saturé à "+v+" % "+sup+", au-dessus de la cible de 88 à 92 %",a:true};
       if(v<88)return{m:"désaturé à "+v+" % "+sup,a:true};
       return{m:"saturé à "+v+" % "+sup,a:false};
     }
@@ -1343,10 +1351,31 @@ function qual(par,v){
   return null;
 }
 
-function qualPA(){
+// Pression artérielle moyenne : (PAS + 2 × PAD) / 3, arrondie à l'entier ; null tant qu'une des deux tensions manque
+function pamVal(){
+  const s=+val("pas"), d=+val("pad");
+  return s>0&&d>0?Math.round((s+2*d)/3):null;
+}
+function majPam(){
+  const e=$("#pam"),p=pamVal();
+  if(e)e.textContent=p===null?"—":String(p);
+}
+// Oxygène au moment de la mesure : débit, dispositif, ou les deux ; sinon air ambiant
+function oxygeneTxt(unite){
+  const o2=val("o2"),dp=$("#disp").value;
+  if(!o2&&!dp)return"en air ambiant";
+  return"sous "+(o2?o2+unite:"oxygène")+(dp?" au "+dp:"");
+}
+// Le débit ne se saisit qu'avec un dispositif ; revenir à l'air ambiant l'efface
+function majO2(){
+  const o=$("#o2");if(!o)return;
+  o.disabled=!document.body.classList.contains("essai")&&!$("#disp").value&&!o.value;
+}
+// sansPam : pour la petite étiquette sous la case, qui a déjà la PAM à côté
+function qualPA(sansPam){
   const s=+val("pas"), d=+val("pad");
   if(!s)return null;
-  const txt=s+" sur "+(d||"?");
+  const p=sansPam?null:pamVal(), txt=s+" sur "+(d||"?")+(p!==null?", PAM à "+p:"");
   if(s<90)return{m:"hypotendu à "+txt,a:true};
   if(s<100)return{m:"hypotendu à "+txt,a:true};
   if(mod("hta")&&s<120)return{m:"tension à "+txt+", soit une hypotension relative pour son terrain",a:true};
@@ -1770,13 +1799,12 @@ function histoire(){
 
 function examenParts(){
   const ped=estPedia(),norm=[],ano=[],chif=[];
-  const g=gcsTot(),o2=val("o2"),disp=$("#disp").value;
-  const sup=o2?("sous "+o2+" L/min"+(disp?" au "+disp:"")):"en air ambiant";
+  const g=gcsTot(),sup=oxygeneTxt(" L/min");
   if(g)chif.push("Glasgow "+g+" ("+raw("gy")+"-"+raw("gv")+"-"+raw("gm")+")");
   if(val("fr"))chif.push("FR "+val("fr"));
   if(val("spo2"))chif.push("SpO₂ "+val("spo2")+" % "+sup);
   if(val("fc"))chif.push("FC "+val("fc")+(one("rythme")?" "+one("rythme"):""));
-  if(val("pas"))chif.push("PA "+val("pas")+"/"+(val("pad")||"?"));
+  if(val("pas"))chif.push("TA "+val("pas")+"/"+(val("pad")||"?")+(pamVal()!==null?" (PAM "+pamVal()+")":"")+" mmHg");
   if(val("trc"))chif.push("TRC "+fr2(val("trc"))+" s");
   if(val("temp"))chif.push("T "+fr2(val("temp"))+" °C");
   if(val("gly"))chif.push("Glycémie "+fr2(val("gly"))+" "+({mg:"mg/dL",mmol:"mmol/L"}[raw("glyu")]||"g/L"));
@@ -1787,7 +1815,7 @@ function examenParts(){
     if(val("fr"))ano.push("fréquence respiratoire "+val("fr"));
     if(val("fc"))ano.push("fréquence cardiaque "+val("fc"));
     if(val("spo2"))ano.push("saturation "+val("spo2")+" % "+sup);
-    if(val("pas"))ano.push("tension "+val("pas")+" sur "+(val("pad")||"?"));
+    if(val("pas"))ano.push("tension "+val("pas")+" sur "+(val("pad")||"?")+(pamVal()!==null?", PAM "+pamVal():""));
     if(g)ano.push("Glasgow "+g);
   } else {
     const push=q=>{if(!q)return;(q.a?ano:norm).push(q.m);};
@@ -3297,7 +3325,8 @@ function rendre(){
     if(!q){e.className="q x";e.textContent="—";return;}
     e.className="q "+(q.a?"a":"n");e.textContent=q.m;};
   setq("fr",qual("fr",val("fr")));setq("spo2",qual("spo2",val("spo2")));
-  setq("fc",qual("fc",val("fc")));setq("pa",qualPA());
+  setq("fc",qual("fc",val("fc")));setq("pa",qualPA(true));
+  majPam();majO2();
   setq("trc",qual("trc",val("trc")));setq("temp",qual("temp",val("temp")));
   setq("gly",qual("gly",glyGL()));setq("en",qual("en",val("en")));
   setq("gcs",g?qual("gcs",g):null);
@@ -3515,6 +3544,7 @@ function reinitialiser(){
   $$("details.sub,details.sec").forEach(d=>d.open=d.id==="sR"&&keepType==="ROUTIER");
   $$(".chip.def").forEach(c=>c.classList.remove("def"));
   defauts();phase("arr");
+  majPam();majO2();
 }
 function nouvelleIntervention(){
   archiver();reinitialiser();afficherHist();
@@ -3707,6 +3737,11 @@ function evenements(){
   deuxAppuis($("#tout"),()=>{store.del(CLE);store.del(CLEH);location.reload();});
   if(/claude\.ai|claudeusercontent/.test(location.hostname))$("#imprimer").hidden=true;
   document.addEventListener("input",e=>{if(e.target.id==="gsearch"||e.target.id==="out")return;rendre();});
+  ["pas","pad"].forEach(id=>["input","change"].forEach(ev=>$("#"+id).addEventListener(ev,majPam)));
+  $("#disp").addEventListener("change",()=>{
+    if(!$("#disp").value)$("#o2").value="";
+    rendre();
+  });
   document.addEventListener("change",e=>{if(e.target.id==="out")return;rendre();});
   document.addEventListener("visibilitychange",()=>{if(document.hidden)sauver();});
   setInterval(tickChrono,1000);

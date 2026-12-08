@@ -955,8 +955,11 @@ with sync_playwright() as pw:
         page.close()
         return r, err
     (a1, e1), (a2, e2) = annonce(ANCIEN), annonce(NOUVEAU)
-    verifier("Annonce SAMU identique à la version précédente", a2[0], a1[0])
-    verifier("Réserve SAMU identique à la version précédente", a2[1], a1[1])
+    # depuis la version 2026.12.08a, la PAM suit la tension partout où elle est chiffrée : (145 + 2 × 85) / 3 = 105
+    verifier("Annonce SAMU identique à la version précédente, la PAM en plus", a2[0],
+             a1[0].replace("Tension à 145 sur 85", "Tension à 145 sur 85, PAM à 105"))
+    verifier("Réserve SAMU identique à la version précédente, la PAM en plus", a2[1],
+             a1[1].replace("PA 145/85", "TA 145/85 (PAM 105) mmHg").replace("tension à 145 sur 85", "tension à 145 sur 85, PAM à 105"))
     verifier("Annonce SAMU non vide", str(len(a2[0]) > 80), "True")
     verifier("Aucune erreur JavaScript (scénario 5)", json.dumps(e1 + e2), "[]")
 

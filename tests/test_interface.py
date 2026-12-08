@@ -289,6 +289,78 @@ with sync_playwright() as pw:
              ["Cherves-Richemont", "63", "Jarnac", True, "[]"])
     pb.close()
 
+    # ── constantes du bilan SAMU : PAM calculée à la place du débit, débit sur la ligne du dispositif
+    ctxp = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    pp = ctxp.new_page()
+    ep = []
+    pp.on("pageerror", lambda e: ep.append(str(e)))
+    pp.goto(V2)
+    pp.wait_for_selector("#ngrid button", state="attached")
+    pp.locator(".carte[data-e=samu]").click()
+    constantes = "r=>reserve().filter(x=>x.q==='Constantes').map(x=>x.r).join('')"
+    verifier("Constantes : six cases, la PAM à la place du débit ; elle se lit et ne se saisit pas",
+             pp.evaluate("""(()=>{const c=[...document.querySelectorAll('.qk > *')];
+               return [c.map(x=>x.querySelector('span').textContent), document.getElementById('pam').tagName,
+                       !!document.getElementById('o2').closest('.qk'), document.querySelector('.qk').querySelectorAll('input').length];})()"""),
+             [["SpO₂ %", "FC", "FR", "PA syst.", "PA diast.", "PAM mmHg"], "OUTPUT", False, 5])
+    verifier("PAM : « — » tant que rien n'est saisi", pp.locator("#pam").inner_text(), "—")
+    pp.fill("#pas", "128")
+    verifier("PAM : « — » avec la systolique seule ; le bilan dit la tension sans PAM",
+             [pp.locator("#pam").inner_text(), pp.evaluate(constantes)], ["—", "TA 128/? mmHg"])
+    pp.fill("#pad", "80")
+    verifier("PAM : (128 + 2 × 80) / 3 = 96, affichée et écrite après la tension",
+             [pp.locator("#pam").inner_text(), pp.evaluate(constantes), visible(pp, "#pam")], ["96", "TA 128/80 (PAM 96) mmHg", True])
+    arrondis = []
+    for s_, d_ in ((125, 82), (135, 88), (130, 85), (90, 60), (85, 50)):
+        pp.fill("#pas", str(s_)); pp.fill("#pad", str(d_))
+        arrondis.append(pp.locator("#pam").inner_text())
+    verifier("PAM : arrondie à l'entier le plus proche (96,3 → 96 ; 103,7 → 104 ; 100 ; 70 ; 61,7 → 62)", arrondis, ["96", "104", "100", "70", "62"])
+    verifier("PAM : dite après une tension anormale dans l'annonce, la petite étiquette reste courte",
+             ["ypotendu à 85 sur 50, PAM à 62" in pp.evaluate("bAnnonce()"), pp.locator("#q-pa").inner_text()],
+             [True, "hypotendu à 85 sur 50"])
+    # chacun des quatre événements met la PAM à jour, sans passer par le reste du programme
+    suivis = []
+    for champ, valeur, evenement in (("pas", "120", "input"), ("pas", "150", "change"), ("pad", "90", "input"), ("pad", "60", "change")):
+        pp.evaluate("([c,v,e])=>{const x=document.getElementById(c);x.value=v;x.dispatchEvent(new Event(e));}", [champ, valeur, evenement])
+        suivis.append(pp.locator("#pam").inner_text())
+    verifier("PAM : recalculée sur input et sur change, pour la systolique comme pour la diastolique",
+             suivis, ["73", "83", "110", "90"])
+    pp.fill("#pas", "120"); pp.fill("#pad", "75")
+    verifier("PAM : une tension normale reste « normotendu » à l'oral, la PAM figure dans les constantes écrites",
+             ["PAM" in pp.evaluate("bAnnonce()"), pp.evaluate(constantes)], [False, "TA 120/75 (PAM 90) mmHg"])
+    pp.fill("#pad", "")
+    verifier("PAM : revient à « — » si la diastolique est effacée", [pp.locator("#pam").inner_text(), pp.evaluate(constantes)], ["—", "TA 120/? mmHg"])
+    # oxygène : air ambiant par défaut, débit sur la ligne du dispositif
+    pp.fill("#spo2", "92")
+    verifier("Oxygène : « En air ambiant » choisi d'office, débit inactif, saturation annoncée en air ambiant",
+             [pp.evaluate("document.getElementById('disp').selectedOptions[0].textContent"), pp.input_value("#disp"), pp.is_disabled("#o2"),
+              pp.evaluate("document.getElementById('o2').closest('#o2row')!==null && document.getElementById('disp').closest('#o2row')!==null"),
+              "désaturé à 92 % en air ambiant" in pp.evaluate("bAnnonce()").lower(), "SpO₂ 92 % en air ambiant" in pp.evaluate(constantes)],
+             ["En air ambiant", "", True, True, True, True])
+    pp.select_option("#disp", "masque à haute concentration")
+    verifier("Oxygène : un dispositif sans débit n'est plus annoncé en air ambiant ; le débit devient saisissable",
+             [pp.is_disabled("#o2"), "désaturé à 92 % sous oxygène au masque à haute concentration" in pp.evaluate("bAnnonce()").lower()], [False, True])
+    pp.fill("#o2", "9")
+    verifier("Oxygène : débit et dispositif dits avec la saturation, à l'oral et à l'écrit",
+             ["désaturé à 92 % sous 9 litres au masque à haute concentration" in pp.evaluate("bAnnonce()").lower(),
+              "SpO₂ 92 % sous 9 L/min au masque à haute concentration" in pp.evaluate(constantes)], [True, True])
+    pp.fill("#pas", "128"); pp.fill("#pad", "80")
+    pp.wait_for_timeout(400)
+    pp.reload()
+    pp.wait_for_selector("#ngrid button", state="attached")
+    verifier("Après rechargement : PAM recalculée, débit et dispositif retrouvés",
+             [pp.locator("#pam").text_content(), pp.input_value("#o2"), pp.input_value("#disp"), pp.is_disabled("#o2")],
+             ["96", "9", "masque à haute concentration", False])
+    pp.locator(".carte[data-e=samu]").click()
+    pp.select_option("#disp", "")
+    verifier("Oxygène : revenir à l'air ambiant efface le débit et le rend inactif",
+             [pp.input_value("#o2"), pp.is_disabled("#o2"), "en air ambiant" in pp.evaluate("bAnnonce()")], ["", True, True])
+    pp.evaluate("reinitialiser()")
+    verifier("Nouvelle intervention : PAM à « — », air ambiant, débit vide",
+             [pp.locator("#pam").text_content(), pp.input_value("#disp"), pp.input_value("#o2"), pp.is_disabled("#o2")], ["—", "", "", True])
+    verifier("Constantes : aucune erreur JavaScript", json.dumps(ep), "[]")
+    pp.close()
+
     # ── photo d'ordonnance : le programme interroge Claude lui-même (le service est simulé, aucun appel réel)
     import base64, struct, zlib, tempfile
     def png(larg, haut):
