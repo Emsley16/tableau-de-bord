@@ -350,7 +350,8 @@ details.sub[open]>summary::before{content:"－ "}
 .carte.actif{border-color:var(--acc)}
 .carte.ipmc .cn{font-size:12px;letter-spacing:.03em}
 .carte.ipmc.alerte{border-color:var(--red)}.carte.ipmc.alerte .ce{color:var(--red);font-weight:700}
-body.essai .carte.ipmc{display:none!important}
+body.essai .carte.ipmc,body.essai #tutelle,body.essai #rlBox{display:none!important}
+#rlBox{margin:14px 0}
 #v-ipm{padding:14px 14px 90px}
 #v-ipm .phout{margin-top:10px}
 #ipmFil{display:flex;gap:5px;margin:0 0 12px}
@@ -465,6 +466,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
     </div>
     <input type="text" class="ddn" inputmode="numeric" autocomplete="off" placeholder="ou date de naissance : 12 03 1968" aria-label="Date de naissance, pour calculer l'âge" style="margin-top:8px">
     <span class="mini" id="ddnInfo"></span>
+    <div class="chips" id="tutelle" data-multi style="margin-top:8px"><button class="chip" data-v="1" aria-pressed="false">Sous tutelle</button></div>
     <div id="pedbox"></div></div>
 
   <div class="f"><span class="gl">Catégorie de la victime</span>
@@ -860,6 +862,24 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
     <div class="chips" id="actFin" data-multi></div>
     <input type="text" id="actFinLib" placeholder="Autre action réalisée" style="margin-top:8px"></div>
 
+  <div class="sec" id="rlBox" hidden><div class="sh" id="rlTitre">Représentants légaux</div><div class="bd">
+    <div class="chips" id="rlPres" data-one style="margin-top:10px">
+      <button class="chip" data-v="presents" aria-pressed="false">Présents</button>
+      <button class="chip" data-v="joints" aria-pressed="false">Absents, joints par téléphone</button>
+      <button class="chip" data-v="message" aria-pressed="false">Absents, message laissé</button>
+      <button class="chip" data-v="nonjoints" aria-pressed="false">Absents, non joints</button></div>
+    <div class="f"><span class="gl">Accompagnant pendant le transport</span>
+      <div class="chips" id="rlAcc" data-one>
+        <button class="chip" data-v="sans" aria-pressed="false">Sans accompagnant</button>
+        <button class="chip" data-v="rl" aria-pressed="false">Un représentant légal</button>
+        <button class="chip" data-v="etab" aria-pressed="false">Un personnel de l'établissement</button></div>
+      <div class="chips" id="rlPlace" data-one style="margin-top:8px" hidden>
+        <button class="chip" data-v="cellule" aria-pressed="false">En cellule</button>
+        <button class="chip" data-v="avant" aria-pressed="false">À l'avant</button>
+        <button class="chip" data-v="suit" aria-pressed="false">Suit avec son véhicule</button></div></div>
+    <div id="rlAvis"></div>
+    <span class="mini">Consigne SAP 05. À remettre à l'hôpital : coordonnées des représentants légaux et, si possible, autorisation de soins. Deux sapeurs-pompiers, dont le chef d'agrès, en cellule pendant le transport.</span>
+  </div></div>
   <div class="f" id="devBox"><span class="gl">Devenir de la victime</span>
     <div class="chips" id="devenir" data-one></div></div>
 
@@ -1078,7 +1098,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.09b";
+const VERSION="2026.12.09c";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -1992,11 +2012,16 @@ function bAnnonce(){
   // 2 — Qui, pourquoi, depuis quand
   const q=[];
   if(raw("sexe")||val("age"))q.push(sujet(false));
+  if(rlStatut())q.push(q.length?rlStatut():"Victime "+rlStatut());
   const t=titrePropre();
   if(t)q.push(q.length?"pour "+t:cap(t));
   const w=quandTxt();
   if(w)q.push(w);
   if(q.length)p.push(pt(q.join(", ")));
+  if(rlPresTxt()){
+    const sans=one("rlPres")==="message"||one("rlPres")==="nonjoints";
+    p.push(cap(rlPresTxt())+(sans?" : je demande votre position sur le transport.":"."));
+  }
 
   // 3 — Terrain : deux éléments au maximum, abrégés pour l'oral
   let ter=multi("atcd-c").map(x=>ABREGE[x]!==undefined?ABREGE[x]:x).filter(Boolean).slice(0,2);
@@ -2488,6 +2513,56 @@ $("#phgo").onclick=async()=>{
   b.disabled=false;b.textContent="Analyser l'image";
 };
 
+/* ════════ MINEUR OU PERSONNE SOUS TUTELLE ════════
+   Consigne opérationnelle SDIS 16 CO SAP 05 : mention explicite de la minorité ou de la tutelle au CRRA 15 ;
+   dans les messages, présence ou non des représentants légaux, contact ou message laissé, accompagnant.
+   La rubrique n'apparaît que pour une victime de moins de 18 ans ou cochée « Sous tutelle » : rien à saisir sinon. */
+function estMineur(){const a=parseFloat(raw("age"));return raw("ageu")==="mois"?raw("age")!=="":!isNaN(a)&&a<18;}
+const sousTutelle=()=>multi("tutelle").length>0;
+const vulnerable=()=>!essai&&S.type!=="ROUTIER"&&(estMineur()||sousTutelle());
+// « mineure », « sous tutelle », « mineur sous tutelle »
+function rlStatut(){
+  if(!vulnerable())return"";
+  const f=raw("sexe")==="Femme";
+  return[estMineur()?(f?"mineure":"mineur"):"",sousTutelle()?"sous tutelle":""].filter(Boolean).join(" ");
+}
+const RL_PRES={presents:"présents",joints:"absents, joints par téléphone",message:"absents, message laissé",nonjoints:"absents, non joints"};
+function rlPresTxt(){const v=vulnerable()?one("rlPres"):"";return v?"représentants légaux "+RL_PRES[v]:"";}
+// « sans accompagnant », « accompagnée d'un personnel de l'établissement, à l'avant du véhicule »
+function rlAccTxt(){
+  const a=vulnerable()?one("rlAcc"):"",pl=one("rlPlace");
+  if(!a)return"";
+  if(a==="sans")return"sans accompagnant";
+  return"accompagnée d'"+(a==="rl"?"un représentant légal":"un personnel de l'établissement")+
+    (pl==="cellule"?", en cellule":pl==="avant"?", à l'avant du véhicule":pl==="suit"?", qui suit avec son véhicule":"");
+}
+// Phrase d'en-tête du compte rendu : « Victime mineure, représentants légaux absents, joints par téléphone. »
+function rlLigne(){
+  const st=rlStatut();if(!st)return"";
+  return"Victime "+st+(rlPresTxt()?", "+rlPresTxt():"")+".";
+}
+// Alertes au compte rendu, sans rien bloquer : le médecin régulateur garde la décision
+function rlControle(W,dv){
+  if(!vulnerable())return;
+  const qui=estMineur()?"Mineur":"Personne sous tutelle";
+  if(dv==="lsp"||dv==="refus")W.push(["rd","<b>"+qui+"</b> : la consigne SAP 05 prévoit le transport après régulation CRRA 15."]);
+  if(!one("rlPres"))W.push(["am",qui+" : représentants légaux présents ou absents ? À préciser dans le compte rendu (consigne SAP 05)."]);
+  else if(dv==="transport"&&!one("rlAcc"))W.push(["am",qui+" : transport avec ou sans accompagnant ? (consigne SAP 05)"]);
+}
+// La rubrique suit l'utilisateur : bilan SAMU, compte rendu, écran de l'ivresse publique manifeste
+function placerRL(n){
+  const b=$("#rlBox"),cible=n==="samu"?$("#lk-d").closest(".sec"):n==="cr"?$("#devBox"):n==="ipm"?$("#ipmTiers").closest(".f"):null;
+  if(b&&cible&&b.nextElementSibling!==cible)cible.parentNode.insertBefore(b,cible);
+}
+function majRL(){
+  const b=$("#rlBox");if(!b)return;
+  const v=vulnerable();b.hidden=!v;if(!v)return;
+  $("#rlTitre").textContent="Représentants légaux · victime "+rlStatut();
+  const acc=one("rlAcc");$("#rlPlace").hidden=!acc||acc==="sans";
+  const p=one("rlPres"),A=$("#rlAvis");
+  A.innerHTML=(p==="message"||p==="nonjoints")?'<div class="ipmav ipm-am">Représentants légaux non joints : un transport décidé par le médecin régulateur ne se diffère pas. Demandez-lui de se positionner.</div>':"";
+}
+
 /* ════════ IVRESSE PUBLIQUE MANIFESTE ════════
    Consigne opérationnelle SDIS 16 n° 2026-19 : après régulation CRRA 15, sans transport ni tiers de confiance,
    un message de compte rendu et de requalification au CODIS ; dix minutes plus tard, sans FSI, une relance.
@@ -2495,7 +2570,9 @@ $("#phgo").onclick=async()=>{
 const IPM_DELAI=600;   // secondes entre la demande et la relance
 const ipmGH=t=>{const d=new Date(t);return ghFormat(d.getHours(),d.getMinutes());};
 const ipmMin=s=>{const m=Math.floor(s/60),x=Math.floor(s%60);return m?m+" min"+(x?" "+String(x).padStart(2,"0"):""):x+" s";};
-function ipmMineur(){const a=parseFloat(raw("age"));return raw("ageu")==="mois"?raw("age")!=="":!isNaN(a)&&a<18;}
+const ipmMineur=()=>estMineur();
+// Pour un mineur ou une personne sous tutelle, la réponse vient de la rubrique « Représentants légaux »
+const ipmTiersVal=()=>vulnerable()?(one("rlPres")==="presents"?"oui":one("rlPres")?"non":""):one("ipmTiers");
 // « d'un homme de 43 ans », « d'une adolescente de 16 ans » ; les manques restent visibles entre crochets
 function ipmPersonne(){
   const sx=raw("sexe"),a=parseFloat(raw("age")),mois=raw("ageu")==="mois",f=sx==="Femme";
@@ -2514,7 +2591,7 @@ function ipmMessage2(){
 }
 // Où en est-on : la réponse aux trois questions décide de ce qu'il y a à faire
 function ipmSituation(){
-  const I=S.ipm||{},reg=one("ipmReg"),tiers=one("ipmTiers"),fsi=one("ipmFsiQ");
+  const I=S.ipm||{},reg=one("ipmReg"),tiers=ipmTiersVal(),fsi=one("ipmFsiQ");
   if(I.fin)return"fin";
   if(!reg)return"regulation";
   if(reg==="transport")return"transport";
@@ -2544,24 +2621,26 @@ function ipmReponses(){
     const depuis=()=>ipmMin((Date.now()-I.t1)/1000)+" après la demande de "+ipmGH(I.t1);
     if(one("ipmFsiQ")==="oui"&&!I.fsi){I.fsi=Date.now();noter("IPM · FSI sur place",depuis());}
     else if(one("ipmFsiQ")!=="oui"&&I.fsi)I.fsi=null;
-    if(one("ipmTiers")==="oui"&&!I.tiers){I.tiers=Date.now();noter("IPM · proche sur place",depuis());}
-    else if(one("ipmTiers")!=="oui"&&I.tiers)I.tiers=null;
+    if(ipmTiersVal()==="oui"&&!I.tiers){I.tiers=Date.now();noter("IPM · "+(vulnerable()?"représentants légaux":"proche")+" sur place",depuis());}
+    else if(ipmTiersVal()!=="oui"&&I.tiers)I.tiers=null;
     sauver();
   }
   majIpm();majAccueil();
 }
 function majIpm(){
-  const I=S.ipm||{},A=$("#ipmAvis"),mineur=ipmMineur(),sit=ipmSituation(),proche=mineur?"un représentant légal":"un proche de confiance";
-  $("#ipmTiersLbl").textContent=mineur?"Un représentant légal ?":"Un proche de confiance ?";
+  const I=S.ipm||{},A=$("#ipmAvis"),mineur=ipmMineur(),vul=vulnerable(),sit=ipmSituation(),proche=vul?"un représentant légal":"un proche de confiance";
+  // mineur ou sous tutelle : la question sur le proche est remplacée par la rubrique « Représentants légaux »
+  $("#ipmTiers").closest(".f").hidden=vul;majRL();
   A.innerHTML="";
-  if(mineur)ipmAvis(A,"ipm-rg","Mineur : aucun départ avant sa remise effective à un représentant légal ou aux FSI.");
+  if(mineur)ipmAvis(A,"ipm-rg","Mineur : la consigne SAP 05 prévoit son transport après régulation. Sinon, aucun départ avant sa remise effective à un représentant légal ou aux FSI.");
+  else if(vul)ipmAvis(A,"ipm-am","Personne sous tutelle : la consigne SAP 05 prévoit son transport après régulation.");
   const demande=I.t1?" Les FSI ont été demandées à "+ipmGH(I.t1)+" : pensez à prévenir le CODIS qu'elles ne sont plus nécessaires.":"";
   if(sit==="regulation")ipmAvis(A,"",(S.passe&&S.passe.samu?"Bilan passé au SAMU : notez la décision du médecin régulateur à l'étape 2.":"D'abord le SAMU : bilan complet, puis régulation CRRA 15 avec la carte « Bilan SAMU ». Notez ensuite la décision du médecin régulateur à l'étape 2.")+
     " Aucun moyen ne quitte les lieux avant cette décision.");
   else if(sit==="transport")ipmAvis(A,"ipm-ok","Transport décidé par le régulateur : pas de demande de FSI, compte rendu habituel."+demande);
   else if(sit==="proche")ipmAvis(A,"ipm-ok",cap(proche)+" est sur place : la personne peut lui être confiée, pas de demande de FSI."+demande+" Notez l'issue ci-dessous.");
   else if(sit==="fsi")ipmAvis(A,"ipm-ok",(I.fsi?"FSI sur place à "+ipmGH(I.fsi)+", "+ipmMin((I.fsi-I.t1)/1000)+" après la demande de "+ipmGH(I.t1)+".":"FSI déjà sur place : pas de demande à passer.")+" Notez l'issue ci-dessous.");
-  else if(sit==="question")ipmAvis(A,"ipm-am","Pas de transport : "+proche+" est-il sur place ? Répondez à l'étape 3.");
+  else if(sit==="question")ipmAvis(A,"ipm-am","Pas de transport : "+(vul?"les représentants légaux sont-ils présents":proche+" est-il sur place")+" ? Répondez à l'étape 3.");
   else if(sit==="message"){
     if(!raw("sexe")||!raw("age"))ipmAvis(A,"ipm-am","Sexe et âge de la personne à renseigner dans l'ambiance ou par la dictée.");
     ipmAvis(A,"","Le SAMU ne fait pas transporter et personne ne peut la prendre en charge : c'est au CODIS qu'il faut maintenant passer ce message.");
@@ -2639,6 +2718,10 @@ function dicCases(){
     {k:"accident_route",l:"Type d'intervention",t:"route",d:"true pour un accident de la route : accident de la circulation, collision entre véhicules, véhicule contre un piéton ou un obstacle. Sinon, omets cette case"},
     {k:"sexe",l:"Sexe",t:"sexe",v:["Homme","Femme"]},
     {k:"age",l:"Âge",t:"age",d:"nombre ; ajoute \"age_unite\":\"mois\" si l'âge est dit en mois"},
+    {k:"sous_tutelle",l:"Sous tutelle",t:"bool",g:"tutelle",bv:"1",oui:"oui",d:"true si la personne est dite sous tutelle"},
+    une("representants_legaux","Représentants légaux","rlPres","parents ou tuteur d'un mineur ou d'une personne sous tutelle"),
+    une("accompagnant","Accompagnant pendant le transport","rlAcc","mineur ou personne sous tutelle"),
+    une("place_accompagnant","Place de l'accompagnant","rlPlace"),
     {k:"nature",l:"Nature",t:"nature",v:NATS.map(n=>n[0]),d:"ce qui est constaté, seulement si l'une de ces valeurs convient ; « Accident de la route » pour tout accident de la circulation"},
     txt("nature_libre","Nature précisée","natlib","la nature en quelques mots, sans article, quand aucune valeur de \"nature\" ne convient : « brûlure », « piqûre de guêpe », « intoxication au monoxyde de carbone »"),
     txt("nature_precision","Précision de la nature","natprec","complément de \"nature\", s'il est dit : « d'une échelle, d'environ 3 mètres »"),
@@ -3411,6 +3494,7 @@ function analyseRadio(){
     const dv=devenirP();
     if(!dv)W.push(["am","<b>Devenir de la victime non renseigné</b> : le compte rendu reste sur l'action en cours. Écran 3 · Fin."]);
     else if(dv!=="dcd"&&!regule())W.push(["am","Régulation CRRA 15 non cochée : écran 3 · Fin."]);
+    rlControle(W,dv);
   }
   if(S.msg==="cr"&&raw("gh")&&!ghTxt())W.push(["am","<b>Groupe horaire illisible</b> : 3 ou 4 chiffres, 830 pour 8 h 30, 1415 pour 14 h 15."]);
   {const dem=a.map(x=>x.toLowerCase()),dbl=multi("surlieux").filter(x=>dem.includes(x.toLowerCase()));
@@ -3513,7 +3597,7 @@ function blocActionsSAP(){
 function devenirVivante(){
   const dev=devenirP(),prec=raw("devPrec");
   let p="";
-  if(dev==="transport")p="est "+(transportTxt(raw("vect"),raw("dest"),true)||"transportée par [vecteur] sur [destination]");
+  if(dev==="transport")p="est "+(transportTxt(raw("vect"),raw("dest"),true)||"transportée par [vecteur] sur [destination]")+(rlAccTxt()?", "+rlAccTxt():"");
   // Un médecin est sur les lieux : c'est lui qui décide ; sinon le médecin régulateur
   else if(dev==="lsp")p="est laissée sur place sur décision "+(medecinTxt()?duMedecin(medecinTxt()):"du médecin régulateur");
   else if(dev==="refus")p="refuse le transport et est laissée sur place";
@@ -3590,14 +3674,14 @@ function blocDevenirSAP(){
   if(dev==="dcd")return[devenirCorps(),autres].filter(Boolean).join(" ");
   const v=devenirVivante();
   if(!v)return[(r?"La régulation CRRA 15 a été effectuée. ":"")+"[devenir de la victime]",autres].filter(Boolean).join(" ");
-  return[pt((r?"La régulation CRRA 15 a été effectuée et "+victimeP()+" ":cap(victimeP())+" ")+v),autres].filter(Boolean).join(" ");
+  return[rlLigne(),pt((r?"La régulation CRRA 15 a été effectuée et "+victimeP()+" ":cap(victimeP())+" ")+v),autres].filter(Boolean).join(" ");
 }
 // Radio : au compte rendu, le devenir remplace l'action en cours (on ne transporte pas « en cours de bilan »)
 function finRadioSAP(){
   const dev=devenirP();
   if(S.msg!=="cr"||!dev)return null;
   if(dev==="dcd")return[blocActionsSAP(),devenirCorps()].filter(Boolean).concat(transportsAutres());
-  return[(regule()?"Après régulation CRRA 15, "+victimeP()+" ":cap(victimeP())+" ")+devenirVivante()].concat(transportsAutres());
+  return(rlLigne()?[rlLigne().replace(/\.$/,"")]:[]).concat([(regule()?"Après régulation CRRA 15, "+victimeP()+" ":cap(victimeP())+" ")+devenirVivante()],transportsAutres());
 }
 function buildCrSAP(){
   const g=raw("gestes");
@@ -3819,6 +3903,7 @@ function analyseEcrit(){
     if(S.msg==="cr"&&toutesDemandes().length)W.push(["am","Des renforts sont encore cochés dans « Je demande » : s'ils sont arrivés, appuyer sur « Les renforts demandés sont arrivés » (écran 3 · Fin) pour les dire sur les lieux."]);
     if(S.msg==="cr"&&S.type!=="ROUTIER"&&S.sapX.some(b=>!(b.vecteur||"").trim()&&!(b.ch||"").trim()&&!(b.devenir||"").trim()))
       W.push(["am","Devenir non renseigné pour un groupe d'autres victimes (transport, ou ce qu'elles deviennent) : écran 3 · Fin."]);
+    if(S.msg==="cr"&&S.type!=="ROUTIER")rlControle(W,devenirP());
     if(S.msg==="cr"&&!one("finInter"))W.push(["am","Préciser si l'intervention est terminée ou encore en cours : écran 3 · Fin."]);
     if(S.msg==="cr"&&S.type!=="ROUTIER"&&devenirP()==="lsp"&&(acrConstate()||multi("actFin").includes(SANS_REA)))
       W.push(["rd","<b>ACR et victime « laissée sur place ».</b> S'il s'agit d'un décès, choisir « Décédée » dans le devenir : le compte rendu annoncera le décès, le certificat et à qui le corps est laissé."]);}
@@ -4378,6 +4463,7 @@ function ecranV2(n){
   $("#v-glo").classList.toggle("on",!!(e&&e.glo));
   $("#v-reglages").hidden=!(e&&e.reglages);
   $("#v-dictee").hidden=!(e&&e.dictee);
+  placerRL(n);majRL();
   $("#v-ipm").hidden=!(e&&e.ipm);if(e&&e.ipm)majIpm();
   document.body.classList.toggle("e-samu",!!(e&&e.samu));
   document.body.classList.toggle("e-ecran",!!e);
@@ -4457,7 +4543,7 @@ function ordonnerBilan(){
   deplacer($("#charg").closest(".f"),ch.lastChild,null);
 }
 function majEtatsBilan(){
-  majRoutier();
+  majRoutier();majRL();
   if(!$("#exEtat"))return;
   const n=multi("pup").length+multi("teg").length+multi("resp").length+multi("fast").length+(one("abdo")?1:0)+(raw("exlibre")?1:0)+(raw("fastlib")?1:0);
   $("#exEtat").textContent=n?n+" constat"+(n>1?"s":"")+" saisi"+(n>1?"s":""):"Rien de saisi : pupilles, peau, respiration, ventre, FAST";

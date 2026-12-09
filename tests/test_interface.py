@@ -730,11 +730,22 @@ with sync_playwright() as pw:
     pi.evaluate("document.getElementById('age').value='16';rendre()")
     clic("#ipmIssue .chip", 2)
     clic("#ipmFin")
-    verifier("IPM, mineur : rappel de la consigne, question sur le représentant légal, et il ne peut pas être noté comme laissé sur les lieux",
-             [pi.evaluate(avis)[0], pi.locator("#ipmTiersLbl").inner_text().lower(), "d'une adolescente de 16 ans" in pi.locator("#ipmM1").inner_text(),
-              pi.locator("#ipmAvisFin").inner_text(), pi.evaluate("!!(S.ipm&&S.ipm.fin)")],
-             ["Mineur : aucun départ avant sa remise effective à un représentant légal ou aux FSI.", "un représentant légal ?", True,
+    verifier("IPM, mineur : rappel des deux consignes, et il ne peut pas être noté comme laissé sur les lieux",
+             [pi.evaluate(avis), pi.locator("#ipmAvisFin").inner_text(), pi.evaluate("!!(S.ipm&&S.ipm.fin)")],
+             [["Mineur : la consigne SAP 05 prévoit son transport après régulation. Sinon, aucun départ avant sa remise effective à un représentant légal ou aux FSI.",
+               "Pas de transport : les représentants légaux sont-ils présents ? Répondez à l'étape 3."],
               "Mineur : il ne peut pas être laissé sur les lieux. Représentant légal ou FSI.", False])
+    verifier("IPM, mineur : la question sur le proche laisse la place à la rubrique « Représentants légaux », la même que dans le bilan et le compte rendu",
+             [visible(pi, "#ipmTiers"), visible(pi, "#rlBox"), pi.evaluate("!!document.getElementById('rlBox').closest('#v-ipm')"),
+              pi.locator("#rlTitre").inner_text().lower(), visible(pi, "#ipmM1Box")],
+             [False, True, True, "représentants légaux · victime mineure", False])
+    clic("#rlPres .chip[data-v=presents]")
+    verifier("IPM, mineur, représentants légaux présents : pas de demande de FSI",
+             [pi.evaluate(avis)[1], visible(pi, "#ipmM1Box")],
+             ["Un représentant légal est sur place : la personne peut lui être confiée, pas de demande de FSI. Notez l'issue ci-dessous.", False])
+    clic("#rlPres .chip[data-v=nonjoints]")
+    verifier("IPM, mineur, représentants légaux absents : le message au CODIS est proposé, avec l'âge",
+             [visible(pi, "#ipmM1Box"), "d'une adolescente de 16 ans" in pi.locator("#ipmM1").inner_text()], [True, True])
     clic("#ipmIssue .chip", 2)
     pi.evaluate("document.getElementById('age').value='43';rendre()")
     clic("#ipmSig .chip", 0)
@@ -808,6 +819,96 @@ with sync_playwright() as pw:
              ["Si besoin", None, "0"])
     verifier("IPM : aucune erreur JavaScript", json.dumps(ei), "[]")
     pi.close()
+
+    # ── mineur ou personne sous tutelle : consigne opérationnelle CO SAP 05
+    ctxr = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    pr = ctxr.new_page()
+    er = []
+    pr.on("pageerror", lambda e: er.append(str(e)))
+    pr.goto(V2)
+    pr.wait_for_selector("#ngrid button", state="attached")
+    sap05 = "[...document.querySelectorAll('#wC .w')].map(e=>e.textContent).filter(t=>/SAP 05/.test(t))"
+    pr.evaluate("document.getElementById('sexe').value='Femme';document.getElementById('age').value='40';choisirNature('1');rendre()")
+    pr.locator(".carte[data-e=samu]").click()
+    verifier("Adulte : aucune rubrique en plus, rien à saisir ; la case « Sous tutelle » existe et n'est pas cochée",
+             [visible(pr, "#rlBox"), pr.locator("#tutelle .chip").inner_text(), pr.evaluate("multi('tutelle').length"),
+              pr.evaluate("bAnnonce()")], [False, "Sous tutelle", 0, "Je suis le VSAV 1 Cognac. Femme de 40 ans, pour malaise."])
+    pr.evaluate("document.getElementById('age').value='9';rendre()")
+    verifier("Mineure : la rubrique apparaît dans le bilan SAMU, juste avant la demande au régulateur ; l'annonce dit « mineure »",
+             [visible(pr, "#rlBox"), pr.locator("#rlTitre").inner_text().lower(),
+              pr.evaluate("document.getElementById('rlBox').nextElementSibling.querySelector('.sh').textContent"), pr.evaluate("bAnnonce()")],
+             [True, "représentants légaux · victime mineure", "7 · Régulation CRRA 15 : je demande", "Je suis le VSAV 1 Cognac. Fille de 9 ans, mineure, pour malaise."])
+    pr.locator("#rlPres .chip[data-v=nonjoints]").click()
+    verifier("Représentants légaux non joints : l'annonce demande la position du régulateur, la rubrique rappelle de ne pas différer",
+             [pr.evaluate("bAnnonce()"), pr.locator("#rlAvis").inner_text()],
+             ["Je suis le VSAV 1 Cognac. Fille de 9 ans, mineure, pour malaise. Représentants légaux absents, non joints : je demande votre position sur le transport.",
+              "Représentants légaux non joints : un transport décidé par le médecin régulateur ne se diffère pas. Demandez-lui de se positionner."])
+    pr.locator("#rlPres .chip[data-v=presents]").click()
+    verifier("Représentants légaux présents : une phrase courte, sans demande",
+             [pr.evaluate("bAnnonce()"), pr.locator("#rlAvis").inner_text()],
+             ["Je suis le VSAV 1 Cognac. Fille de 9 ans, mineure, pour malaise. Représentants légaux présents.", ""])
+    pr.locator("#rlPres .chip[data-v=joints]").click()
+    pr.locator("#aHome").click()
+    pr.locator(".carte[data-e=cr]").click()
+    pr.evaluate("document.querySelector('#devenir .chip[data-v=transport]').click();document.getElementById('vect').value='VSAV';document.getElementById('dest').value='les urgences pédiatriques du CH Angoulême';rendre()")
+    verifier("Compte rendu : la même rubrique, déjà remplie, placée avant le devenir ; l'accompagnant est demandé sans bloquer",
+             [visible(pr, "#rlBox"), pr.evaluate("document.getElementById('rlBox').nextElementSibling.id"), pr.evaluate("one('rlPres')"),
+              visible(pr, "#rlPlace"), pr.evaluate(sap05)],
+             [True, "devBox", "joints", False, ["Mineur : transport avec ou sans accompagnant ? (consigne SAP 05)"]])
+    pr.locator("#rlAcc .chip[data-v=etab]").click()
+    pr.locator("#rlPlace .chip[data-v=avant]").click()
+    radio = pr.input_value("#out")
+    verifier("Compte rendu radio : minorité, représentants légaux, accompagnant et sa place",
+             ["Victime mineure, représentants légaux absents, joints par téléphone\n" in radio,
+              "La victime est transportée par VSAV sur les urgences pédiatriques du CH Angoulême, accompagnée d'un personnel de l'établissement, à l'avant du véhicule" in radio,
+              pr.evaluate(sap05), visible(pr, "#rlPlace")], [True, True, [], True])
+    pr.evaluate("applySup('ecrit');rendre()")
+    verifier("Compte rendu écrit : les mêmes éléments, en phrases",
+             "Victime mineure, représentants légaux absents, joints par téléphone. La victime est transportée par VSAV sur les urgences pédiatriques du CH Angoulême, "
+             "accompagnée d'un personnel de l'établissement, à l'avant du véhicule." in pr.input_value("#out"), True)
+    pr.evaluate("applySup('radio');rendre()")
+    pr.locator("#rlAcc .chip[data-v=sans]").click()
+    verifier("Sans accompagnant : dit dans le compte rendu, la place n'est plus demandée",
+             ["sur les urgences pédiatriques du CH Angoulême, sans accompagnant" in pr.input_value("#out"), visible(pr, "#rlPlace")], [True, False])
+    pr.evaluate("document.querySelector('#devenir .chip[data-v=lsp]').click()")
+    verifier("Mineure laissée sur place : alerte rouge, sans blocage",
+             [pr.evaluate(sap05), pr.evaluate("[...document.querySelectorAll('#wC .w.rd')].length>0"), "laissée sur place" in pr.input_value("#out")],
+             [["Mineur : la consigne SAP 05 prévoit le transport après régulation CRRA 15."], True, True])
+    pr.evaluate("document.querySelector('#devenir .chip[data-v=transport]').click()")
+    pr.locator("#rlPres .chip[data-v=joints]").click()
+    verifier("Rubrique vide au compte rendu : rappel orange",
+             pr.evaluate(sap05), ["Mineur : représentants légaux présents ou absents ? À préciser dans le compte rendu (consigne SAP 05)."])
+    pr.evaluate("document.getElementById('age').value='40';rendre()")
+    verifier("Retour à un adulte : la rubrique et ses mentions disparaissent, même si elle avait été remplie",
+             [visible(pr, "#rlBox"), "mineure" in pr.input_value("#out"), "accompagnant" in pr.input_value("#out"), pr.evaluate(sap05)], [False, False, False, []])
+    pr.evaluate("document.querySelector('#tutelle .chip').click()")
+    pr.evaluate("document.querySelector('#rlPres .chip[data-v=message]').click()")
+    verifier("Adulte sous tutelle : même rubrique, mention « sous tutelle » au SAMU et au CODIS",
+             [visible(pr, "#rlBox"), pr.locator("#rlTitre").inner_text().lower(), "Femme de 40 ans, sous tutelle, pour malaise." in pr.evaluate("bAnnonce()"),
+              "Représentants légaux absents, message laissé : je demande votre position sur le transport." in pr.evaluate("bAnnonce()"),
+              "Victime sous tutelle, représentants légaux absents, message laissé" in pr.input_value("#out")],
+             [True, "représentants légaux · victime sous tutelle", True, True, True])
+    pr.evaluate("document.getElementById('age').value='16';rendre()")
+    verifier("Mineure sous tutelle : les deux mentions", "Victime mineure sous tutelle, représentants légaux absents, message laissé" in pr.input_value("#out"), True)
+    pr.wait_for_timeout(400)
+    pr.reload()
+    pr.wait_for_selector("#ngrid button", state="attached")
+    verifier("Après rechargement : tutelle et rubrique retrouvées",
+             pr.evaluate("[multi('tutelle').length,one('rlPres'),one('rlAcc')]"), [1, "message", "sans"])
+    pr.evaluate("reinitialiser();rendre()")
+    verifier("Nouvelle intervention : tout est vidé", pr.evaluate("[multi('tutelle').length,one('rlPres'),one('rlAcc'),one('rlPlace')].join('')"), "0")
+    # la dictée remplit aussi la rubrique
+    dictee = pr.evaluate("""(()=>{dicProp=dicLire(JSON.stringify({cases:{sexe:"Homme",age:15,sous_tutelle:true,representants_legaux:"joints",accompagnant:"rl",place_accompagnant:"cellule"}}),dicCases());dicAfficher();
+      const l=[...document.querySelectorAll('#dicCtl .dci')].map(x=>x.querySelector('b').textContent+' = '+x.querySelector('span').childNodes[1].textContent);dicReporter();return l;})()""")
+    verifier("Dictée : tutelle, représentants légaux et accompagnant sont rangés et reportés",
+             [dictee, pr.evaluate("[multi('tutelle').length,one('rlPres'),one('rlAcc'),one('rlPlace')]"),
+              '"representants_legaux"' in pr.evaluate("dicConsigne(dicCases())")],
+             [["Sexe = Homme", "Âge = 15 ans", "Sous tutelle = oui", "Représentants légaux = Absents, joints par téléphone",
+               "Accompagnant pendant le transport = Un représentant légal", "Place de l'accompagnant = En cellule"], [1, "joints", "rl", "cellule"], True])
+    pr.evaluate("applyType('ROUTIER',true);rendre()")
+    verifier("Secours routier : la rubrique ne s'applique pas dans cette version", [pr.evaluate("vulnerable()"), visible(pr, "#rlBox")], [False, False])
+    verifier("Mineur ou tutelle : aucune erreur JavaScript", json.dumps(er), "[]")
+    pr.close()
 
     # ── photo d'ordonnance : le programme interroge Claude lui-même (le service est simulé, aucun appel réel)
     import base64, struct, zlib, tempfile
