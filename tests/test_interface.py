@@ -723,9 +723,32 @@ with sync_playwright() as pw:
     verifier("IPM à l'écrit : la même phrase, sans l'indicatif", [pi.locator("#ipmM1").inner_text(), pi.evaluate("S.sup")], [M1, "ecrit"])
     clic("#ipmSup button[data-s=radio]")
     clic("#ipmFsiQ .chip[data-v=oui]")
-    verifier("IPM, FSI déjà sur place avant toute demande : pas de message à passer",
-             [pi.evaluate(avis), visible(pi, "#ipmM1Box"), pi.evaluate("S.ipm")],
-             [["FSI déjà sur place : pas de demande à passer. Notez l'issue ci-dessous."], False, None])
+    M0 = ("Après régulation CRRA 15, sommes en présence d'une femme de 43 ans en état d'ivresse publique manifeste, FSI sur place. Je demande l'information "
+          "de l'autorité municipale ainsi que la requalification de l'intervention en « Ivresse Publique Manifeste ».")
+    verifier("IPM, FSI déjà sur place avant toute demande : pas de demande de FSI, mais la requalification reste proposée, signalée comme une adaptation",
+             [pi.evaluate(avis), visible(pi, "#ipmM1Box"), visible(pi, "#ipmM0Box"), pi.locator("#ipmM0").inner_text(), pi.evaluate("S.ipm"),
+              pi.locator("#ipmQuoi").inner_text().lower(), "Adaptation" in pi.locator("#ipmM0Box .mini").inner_text(), visible(pi, "#ipmSup")],
+             [["FSI déjà sur place : pas de demande de FSI à passer. Reste la requalification, à demander au CODIS. Notez l'issue ci-dessous."], False, True,
+              "CODIS 16 de VSAV 1 Cognac\n" + M0, None, "4 · maintenant : requalification au codis", True, True])
+    verifier("FSI notées à l'écran ivresse : la case « Forces de l'ordre (FSI) » de l'ambiance est cochée du même coup",
+             pi.evaluate("[multi('surlieux').join('+'),fsiSurLieux()]"), ["forces de l'ordre", True])
+    clic("#ipmP0")
+    verifier("Requalification passée : notée au journal avec son heure, sans décompte ni relance",
+             [pi.evaluate(avis), visible(pi, "#ipmM0Box"), visible(pi, "#ipmM2Box"), pi.evaluate("S.journal[S.journal.length-1].l"),
+              pi.evaluate("S.journal[S.journal.length-1].t") == "CODIS 16 de VSAV 1 Cognac\n" + M0, pi.evaluate("S.ipm.t1||null"), pi.locator(carte + " .ce").inner_text()],
+             [["FSI déjà sur place : pas de demande de FSI à passer. Requalification demandée au CODIS à 2215. Notez l'issue ci-dessous."], False, False,
+              "IPM · requalification au CODIS · radio", True, None, "Si besoin"])
+    pi.evaluate("S.journal.pop();S.ipm=null;sauver();majIpm()")
+    clic("#ipmFsiQ .chip[data-v=non]")
+    verifier("« Non, pas encore » à l'écran ivresse : la case de l'ambiance est décochée, la demande de FSI revient",
+             [pi.evaluate("multi('surlieux').length"), visible(pi, "#ipmM1Box"), visible(pi, "#ipmM0Box")], [0, True, False])
+    pi.evaluate("[...document.querySelectorAll('#surlieux .chip')].find(c=>c.dataset.v==='police municipale').click()")
+    pi.clock.run_for(30)
+    verifier("Police municipale cochée dans l'ambiance : l'écran ivresse répond « oui » tout seul ; décochée, la réponse s'efface",
+             [pi.evaluate("one('ipmFsiQ')"), visible(pi, "#ipmM0Box"),
+              pi.evaluate("(()=>{[...document.querySelectorAll('#surlieux .chip')].find(c=>c.dataset.v==='police municipale').click();return 1})()")], ["oui", True, 1])
+    pi.clock.run_for(30)
+    verifier("Ambiance décochée : la question de l'écran ivresse redevient sans réponse", [pi.evaluate("one('ipmFsiQ')"), visible(pi, "#ipmM0Box")], ["", False])
     clic("#ipmFsiQ .chip[data-v=non]")
     pi.evaluate("document.getElementById('age').value='16';rendre()")
     clic("#ipmIssue .chip", 2)
@@ -801,7 +824,7 @@ with sync_playwright() as pw:
               ["Terminé. Issue notée à 2231 : prise en charge par les FSI."], ""])
     clic("#aHome")
     verifier("Accueil : carte IPM terminée ; les signes cochés sont dits dans l'annonce au SAMU ; les messages IPM se copient avec les autres",
-             [pi.locator(carte + " .ce").inner_text(), "Haleine fortement alcoolisée et démarche titubante" in pi.evaluate("bAnnonce()"),
+             [pi.locator(carte + " .ce").inner_text(), "Signes d'ivresse : haleine fortement alcoolisée et démarche titubante." in pi.evaluate("bAnnonce()"),
               pi.locator("#copJ").inner_text().lower(), pi.evaluate("S.journal.map(m=>m.l.split(' · ').slice(0,2).join(' · ')).join(' | ')")],
              ["Terminé", True, "copier les 6 messages passés",
               "Bilan SAMU | IPM · demande des FSI au CODIS | IPM · relance au CODIS | IPM · proche sur place | IPM · FSI sur place | IPM · issue"])
@@ -834,19 +857,19 @@ with sync_playwright() as pw:
              [visible(pr, "#rlBox"), pr.locator("#tutelle .chip").inner_text(), pr.evaluate("multi('tutelle').length"),
               pr.evaluate("bAnnonce()")], [False, "Sous tutelle", 0, "Je suis le VSAV 1 Cognac. Femme de 40 ans, pour malaise."])
     pr.evaluate("document.getElementById('age').value='9';rendre()")
-    verifier("Mineure : la rubrique apparaît dans le bilan SAMU, juste avant la demande au régulateur ; l'annonce dit « mineure »",
+    verifier("Mineure : la rubrique apparaît dans le bilan SAMU, juste avant la demande au régulateur ; l'âge suffit à l'annonce tant que la rubrique est vide",
              [visible(pr, "#rlBox"), pr.locator("#rlTitre").inner_text().lower(),
               pr.evaluate("document.getElementById('rlBox').nextElementSibling.querySelector('.sh').textContent"), pr.evaluate("bAnnonce()")],
-             [True, "représentants légaux · victime mineure", "7 · Régulation CRRA 15 : je demande", "Je suis le VSAV 1 Cognac. Fille de 9 ans, mineure, pour malaise."])
+             [True, "représentants légaux · victime mineure", "7 · Régulation CRRA 15 : je demande", "Je suis le VSAV 1 Cognac. Fille de 9 ans, pour malaise."])
     pr.locator("#rlPres .chip[data-v=nonjoints]").click()
     verifier("Représentants légaux non joints : l'annonce demande la position du régulateur, la rubrique rappelle de ne pas différer",
              [pr.evaluate("bAnnonce()"), pr.locator("#rlAvis").inner_text()],
-             ["Je suis le VSAV 1 Cognac. Fille de 9 ans, mineure, pour malaise. Représentants légaux absents, non joints : je demande votre position sur le transport.",
+             ["Je suis le VSAV 1 Cognac. Fille de 9 ans, pour malaise. Victime mineure, représentants légaux absents, non joints : je demande votre position sur le transport.",
               "Représentants légaux non joints : un transport décidé par le médecin régulateur ne se diffère pas. Demandez-lui de se positionner."])
     pr.locator("#rlPres .chip[data-v=presents]").click()
     verifier("Représentants légaux présents : une phrase courte, sans demande",
              [pr.evaluate("bAnnonce()"), pr.locator("#rlAvis").inner_text()],
-             ["Je suis le VSAV 1 Cognac. Fille de 9 ans, mineure, pour malaise. Représentants légaux présents.", ""])
+             ["Je suis le VSAV 1 Cognac. Fille de 9 ans, pour malaise. Victime mineure, représentants légaux présents.", ""])
     pr.locator("#rlPres .chip[data-v=joints]").click()
     pr.locator("#aHome").click()
     pr.locator(".carte[data-e=cr]").click()
@@ -884,10 +907,10 @@ with sync_playwright() as pw:
     pr.evaluate("document.querySelector('#tutelle .chip').click()")
     pr.evaluate("document.querySelector('#rlPres .chip[data-v=message]').click()")
     verifier("Adulte sous tutelle : même rubrique, mention « sous tutelle » au SAMU et au CODIS",
-             [visible(pr, "#rlBox"), pr.locator("#rlTitre").inner_text().lower(), "Femme de 40 ans, sous tutelle, pour malaise." in pr.evaluate("bAnnonce()"),
-              "Représentants légaux absents, message laissé : je demande votre position sur le transport." in pr.evaluate("bAnnonce()"),
+             [visible(pr, "#rlBox"), pr.locator("#rlTitre").inner_text().lower(), "Femme de 40 ans, pour malaise. Victime sous tutelle, représentants légaux absents, message laissé : je demande votre position sur le transport." in pr.evaluate("bAnnonce()"),
+              "sous tutelle, pour" in pr.evaluate("bAnnonce()"),
               "Victime sous tutelle, représentants légaux absents, message laissé" in pr.input_value("#out")],
-             [True, "représentants légaux · victime sous tutelle", True, True, True])
+             [True, "représentants légaux · victime sous tutelle", True, False, True])
     pr.evaluate("document.getElementById('age').value='16';rendre()")
     verifier("Mineure sous tutelle : les deux mentions", "Victime mineure sous tutelle, représentants légaux absents, message laissé" in pr.input_value("#out"), True)
     pr.wait_for_timeout(400)
@@ -909,6 +932,266 @@ with sync_playwright() as pw:
     verifier("Secours routier : la rubrique ne s'applique pas dans cette version", [pr.evaluate("vulnerable()"), visible(pr, "#rlBox")], [False, False])
     verifier("Mineur ou tutelle : aucune erreur JavaScript", json.dumps(er), "[]")
     pr.close()
+
+    # ── traumatisme : lésion en un appui, zones de la tête, ordre de l'annonce, FSI dites au SAMU, demande sans doublon
+    ctxt = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    pt_ = ctxt.new_page()
+    et = []
+    pt_.on("pageerror", lambda e: et.append(str(e)))
+    pt_.goto(V2)
+    pt_.wait_for_selector("#ngrid button", state="attached")
+    pt_.evaluate("document.getElementById('sexe').value='Femme';document.getElementById('age').value='17';document.getElementById('commune').value='Cognac';choisirNature('1');rendre()")
+    pt_.locator(".carte[data-e=samu]").click()
+    pt_.evaluate("document.getElementById('sPQ').open=true")
+    verifier("Hors traumatisme : pas de rubrique « Lésion », l'étape 5 garde son nom ; le bouton « Tête » est là, replié",
+             [visible(pt_, "#lesBox"), pt_.locator("#sPQ summary b").inner_text().lower(), visible(pt_, "#teteBtn"), visible(pt_, "#teteBox")],
+             [False, "douleur : pqrst", True, False])
+    pt_.evaluate("choisirNature(String(NATS.findIndex(x=>x[1]==='trauma')));rendre()")
+    pt_.evaluate("document.getElementById('natlib')&&0")
+    verifier("Traumatisme : la rubrique « Lésion constatée » ouvre l'étape 5, rien n'est coché",
+             [visible(pt_, "#lesBox"), pt_.locator("#sPQ summary b").inner_text().lower(), pt_.locator("#les_t .chip").all_inner_texts(), pt_.evaluate("multi('les_t').length"),
+              pt_.locator("#pqEtat").inner_text()],
+             [True, "lésion et douleur : pqrst", ["Plaie", "Plaie qui saigne", "Hématome, bosse", "Déformation", "Brûlure"], 0,
+              "Rien de saisi : lésion, provoquée par, qualité, région, sévérité, temps"])
+    pt_.locator("#teteBtn").click()
+    verifier("Tête : l'image de repère est affichée, puis quatre choix écrits et gauche ou droite ; rien de présélectionné",
+             [visible(pt_, "#teteSch"), pt_.evaluate("(()=>{const i=document.getElementById('teteSch');return i.tagName+' '+(i.naturalWidth>0)})()"),
+              pt_.locator("#teteZ .chip small").all_inner_texts(), pt_.locator("#teteC .chip").all_inner_texts(), pt_.evaluate("one('teteZ')+one('teteC')")],
+             [True, "IMG true", ["région frontale", "région pariétale", "région temporale", "région occipitale"], ["Gauche", "Droite"], ""])
+    pt_.locator("#teteSch").click()
+    verifier("L'image n'est qu'un repère : la toucher ne choisit rien et n'écrit rien", pt_.evaluate("one('teteZ')+one('teteC')+raw('pq_r')"), "")
+    pt_.locator("#teteZ .chip[data-v='pariétale']").click()
+    pt_.wait_for_timeout(30)
+    verifier("Tête, un appui sur un choix écrit : la région est écrite", pt_.input_value("#pq_r"), "à la tête, en région pariétale")
+    pt_.locator("#teteC .chip[data-v=gauche]").click()
+    pt_.wait_for_timeout(30)
+    verifier("Tête, deuxième appui : le côté s'ajoute", pt_.input_value("#pq_r"), "à la tête, en région pariétale gauche")
+    pt_.locator("#teteZ .chip[data-v='temporale']").click()
+    pt_.locator("#teteC .chip[data-v=droite]").click()
+    pt_.wait_for_timeout(30)
+    verifier("Autre choix : la région est remplacée, pas ajoutée", pt_.input_value("#pq_r"), "à la tête, en région temporale droite")
+    pt_.locator("#teteZ .chip[data-v='temporale']").click()
+    pt_.wait_for_timeout(30)
+    verifier("Zone décochée : la région écrite par le bouton est retirée", pt_.input_value("#pq_r"), "")
+    pt_.locator("#teteZ .chip[data-v='pariétale']").click()
+    pt_.locator("#teteC .chip[data-v=gauche]").click()
+    pt_.wait_for_timeout(30)
+    pt_.locator("#les_t .chip[data-v=plaie]").click()
+    pt_.fill("#pq_p", "coup de chaîne de vélo")
+    pt_.locator("#pq_q .chip[data-v=pulsatile]").click()
+    pt_.fill("#en", "4")
+    pt_.evaluate("rendre()")
+    verifier("Lésion cochée : elle prend le siège, la douleur ne le répète pas ; « provoquée par un coup… »",
+             [pt_.evaluate("lesionTxt()"), pt_.evaluate("pqrstTxt(true)"), pt_.locator("#pqEtat").inner_text()],
+             ["plaie à la tête, en région pariétale gauche", "Douleur pulsatile, cotée 4 sur 10, provoquée par un coup de chaîne de vélo.",
+              "Plaie à la tête, en région pariétale gauche. Douleur pulsatile, cotée 4 sur 10, provoquée par un coup de chaîne de vélo."])
+    for sig in ("haleine fortement alcoolisée", "propos incohérents", "perte d'équilibre"):
+        pt_.evaluate("v=>[...document.querySelectorAll('#ipmSig .chip')].find(c=>c.dataset.v===v).click()", sig)
+    pt_.evaluate("document.querySelector('#tutelle .chip').click();document.querySelector('#rlPres .chip[data-v=presents]').click()")
+    pt_.evaluate("[...document.querySelectorAll('#surlieux .chip')].find(c=>c.dataset.v===\"forces de l'ordre\").click()")
+    pt_.evaluate("document.querySelector('#delaic .chip[data-v=\"30\"]').click()")
+    for cid, v in (("spo2", "98"), ("fc", "80"), ("fr", "16"), ("pas", "120"), ("pad", "75")):
+        pt_.fill("#" + cid, v)
+    pt_.evaluate("[...document.querySelectorAll('#dem .chip')].find(c=>/Orientation/.test(c.textContent)).click();document.getElementById('demdet').value='transport vers un hôpital';rendre()")
+    pt_.wait_for_timeout(30)
+    verifier("Le cas du 9 décembre : motif, lésion, douleur, signes d'ivresse, constantes, entourage, demande ; « transport » dit une seule fois",
+             pt_.evaluate("bAnnonce()"),
+             "Je suis le VSAV 1 Cognac, j'interviens à Cognac. Adolescente de 17 ans, pour chute, depuis 30 minutes. Plaie à la tête, en région pariétale gauche. "
+             "Douleur pulsatile, cotée 4 sur 10, provoquée par un coup de chaîne de vélo. Signes d'ivresse : haleine fortement alcoolisée, propos incohérents et perte d'équilibre. "
+             "Constantes conservées. Victime mineure sous tutelle, représentants légaux présents, forces de l'ordre sur place. "
+             "Je demande votre orientation et l'autorisation de transport vers un hôpital.")
+    verifier("FSI cochées dans l'ambiance : l'écran ivresse a déjà sa réponse ; l'annonce traduit les régions de la tête",
+             [pt_.evaluate("one('ipmFsiQ')"), "région pariétale : le dessus de la tête" in pt_.locator("#scr .glose").inner_text()], ["oui", True])
+    pt_.fill("#pas", "85")
+    pt_.fill("#pad", "50")
+    pt_.evaluate("rendre()")
+    verifier("Constante anormale : elle passe avant la lésion, le normal reste en dernier",
+             [pt_.evaluate("bAnnonce()").index("Hypotendue") < pt_.evaluate("bAnnonce()").index("Plaie à la tête"),
+              "Autres constantes conservées. Victime mineure" in pt_.evaluate("bAnnonce()")], [True, True])
+    pt_.fill("#pas", "120")
+    pt_.fill("#pad", "75")
+    pt_.evaluate("document.getElementById('demdet').value='vers le CH de Cognac';rendre()")
+    verifier("Précision de demande sans redite : ajoutée telle quelle", "Je demande votre orientation et l'autorisation de transport vers le CH de Cognac." in pt_.evaluate("bAnnonce()"), True)
+    verifier("Réserve et histoire détaillée : la lésion y figure",
+             [pt_.evaluate("reserve().find(x=>x.q==='Lésion constatée').r"), "plaie à la tête, en région pariétale gauche" in pt_.evaluate("histoire()")],
+             ["Plaie à la tête, en région pariétale gauche", True])
+    pt_.locator("#les_t .chip[data-v='plaie qui saigne']").click()
+    verifier("« Plaie » et « plaie qui saigne » cochées ensemble : dit une seule fois", pt_.evaluate("lesionTxt()"), "plaie qui saigne à la tête, en région pariétale gauche")
+    pt_.wait_for_timeout(400)
+    pt_.reload()
+    pt_.wait_for_selector("#ngrid button", state="attached")
+    verifier("Après rechargement : lésion, zone et côté retrouvés", pt_.evaluate("[multi('les_t').join('+'),one('teteZ'),one('teteC'),raw('pq_r')]"),
+             ["plaie+plaie qui saigne", "pariétale", "gauche", "à la tête, en région pariétale gauche"])
+    pt_.evaluate("reinitialiser();rendre()")
+    verifier("Nouvelle intervention : tout est vidé", pt_.evaluate("multi('les_t').length+one('teteZ')+one('teteC')+raw('pq_r')"), "0")
+    dict2 = pt_.evaluate("""(()=>{dicProp=dicLire(JSON.stringify({cases:{sexe:"Femme",age:17,nature:NATS.find(x=>x[1]==='trauma')[0],lesion:["plaie"],
+      douleur_region:"à la tête, en région occipitale droite",sur_les_lieux:["forces de l'ordre"]}}),dicCases());dicAfficher();
+      const l=[...document.querySelectorAll('#dicCtl .dci')].map(x=>x.querySelector('b').textContent+' = '+x.querySelector('span').childNodes[1].textContent);dicReporter();return l;})()""")
+    pt_.wait_for_timeout(50)
+    pt_.locator(".carte[data-e=samu]").click()
+    pt_.evaluate("document.getElementById('sPQ').open=true")
+    pt_.locator("#teteBtn").click()
+    verifier("Dictée : la lésion et la zone de la tête sont rangées ; le bouton « Tête » reprend la zone dictée ; les FSI dictées répondent à l'écran ivresse",
+             [[x for x in dict2 if x.startswith(("Lésion", "Région"))], pt_.evaluate("lesionTxt()"), pt_.evaluate("one('teteZ')+' '+one('teteC')"), pt_.evaluate("one('ipmFsiQ')"),
+              '"lesion"' in pt_.evaluate("dicConsigne(dicCases())")],
+             [["Région de la douleur ou de la lésion = à la tête, en région occipitale droite", "Lésion constatée = Plaie"], "plaie à la tête, en région occipitale droite",
+              "occipitale droite", "oui", True])
+    verifier("Lésion et tête : aucune erreur JavaScript", json.dumps(et), "[]")
+    pt_.close()
+
+    # ── bibliothèque des notes de service : fiche réflexe, date, note complète gardée sur le téléphone ; rappels en couleur
+    def pdf_essai(pages=2):
+        """Un petit PDF valide, sans police : un rectangle bleu par page."""
+        objs = ["<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Count %d /Kids [%s] >>" % (pages, " ".join("%d 0 R" % (3 + 2 * i) for i in range(pages)))]
+        for i in range(pages):
+            objs.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R >>" % (4 + 2 * i))
+            flux = "0 0 1 rg 60 500 300 200 re f"
+            objs.append("<< /Length %d >>\nstream\n%s\nendstream" % (len(flux), flux))
+        out, pos = b"%PDF-1.4\n", []
+        for n, o in enumerate(objs, 1):
+            pos.append(len(out))
+            out += ("%d 0 obj\n%s\nendobj\n" % (n, o)).encode()
+        x = len(out)
+        out += ("xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)).encode() + b"".join(("%010d 00000 n \n" % p).encode() for p in pos)
+        out += ("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)).encode()
+        return out
+    import tempfile as _tmp, struct as _st, zlib as _z
+    dos = Path(_tmp.mkdtemp())
+    note_sa = dos / "CO_2023_06_05_procedure_prise_en_charge_un_sans_abri_2023-70.pdf"
+    note_sa.write_bytes(pdf_essai(2))
+    autre = dos / "document_sans_rapport.pdf"
+    autre.write_bytes(pdf_essai(1))
+    def png_essai(larg, haut):
+        ligne = b"\x00" + b"\x20\x60\xc0" * larg
+        def bl(tp, d):
+            return _st.pack(">I", len(d)) + tp + d + _st.pack(">I", _z.crc32(tp + d) & 0xffffffff)
+        return b"\x89PNG\r\n\x1a\n" + bl(b"IHDR", _st.pack(">IIBBBBB", larg, haut, 8, 2, 0, 0, 0)) + bl(b"IDAT", _z.compress(ligne * haut)) + bl(b"IEND", b"")
+    photo_note = dos / "photo_de_la_fiche.png"
+    photo_note.write_bytes(png_essai(300, 400))
+    ctxb = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    pb = ctxb.new_page()
+    eb = []
+    pb.on("pageerror", lambda e: eb.append(str(e)))
+    pb.clock.install(time="2026-12-09T10:00:00")
+    pb.goto(V2)
+    pb.wait_for_selector("#ngrid button", state="attached")
+    verifier("Accueil : un bouton « Bibliothèque », les quatre messages inchangés",
+             [pb.locator(".acc-bib button").inner_text().split("\n")[0], pb.locator(".carte:not(.ipmc) .ct b").all_inner_texts()],
+             ["Bibliothèque", ["Ambiance", "Complément", "Bilan SAMU", "Compte rendu"]])
+    pb.locator(".acc-bib button").click()
+    pb.wait_for_function("document.querySelectorAll('.fi').length>0")
+    verifier("Bibliothèque : huit fiches, chacune avec le numéro et la date de sa note",
+             [pb.locator(".brand b").inner_text(), pb.locator(".fi summary b").all_inner_texts(), pb.locator(".fi summary em").all_inner_texts()[:5]],
+             ["BIBLIOTHÈQUE", ["Ivresse publique manifeste", "Mineur ou personne sous tutelle", "Accident de la route, la nuit", "Personne sans abri",
+                               "Nombre de personnes dans le VSAV", "Victime de plus de 150 kg", "Troubles psychiatriques, soins sans consentement", "Victime perfusée"],
+              ["Consigne 2026-19 · 8 décembre 2026", "Consigne CO SAP 05 · avril 2018", "Consigne 2023-61 · 15 mars 2023", "Consigne 2023-70 · 5 juin 2023",
+               "Consigne 2023-18 · 25 janvier 2023"]])
+    verifier("Bibliothèque : l'écran tient dans la largeur du téléphone", pb.evaluate("document.documentElement.scrollWidth"), 390)
+    verifier("Chaque fiche : ce qu'il faut faire sur le terrain, puis la note complète avec son âge",
+             pb.evaluate("""NOTES.every(n=>n.faire.length>=2&&n.docs.length>=1)&&document.querySelectorAll('.fi h3').length>=16
+               &&[...document.querySelectorAll('.fi[data-f=perfusee] .fdoc')].map(e=>e.firstChild.textContent).join('')"""),
+             "Consigne opérationnelle 15-33 · 27 octobre 2015 · il y a 11 ans")
+    verifier("Âge des notes : calculé à la date du jour ; une note sans date le dit",
+             pb.evaluate("[bibDate('2026-12-08'),bibDate('2018-04'),bibDate('2023-12-10'),bibDate('')]"),
+             ["8 décembre 2026 · moins d'un an", "avril 2018 · il y a 8 ans", "10 décembre 2023 · il y a 2 ans", "non datée"])
+    verifier("Points douteux signalés en orange dans la fiche, sans rien bloquer",
+             [pb.locator(".fi[data-f=sansabri] .fv").text_content()[:11], pb.locator(".fi[data-f=bariatrique] .fv").count(), pb.locator(".fi .fv").count()],
+             ["À vérifier.", 1, 2])
+    pb.fill("#bibQ", "grimp")
+    verifier("Recherche : un mot suffit, sans les accents", [pb.locator(".fi summary b").all_inner_texts(),
+             pb.evaluate("(()=>{const q=document.getElementById('bibQ');q.value='ebriete';majBiblio();const a=document.querySelectorAll('.fi').length;q.value='tutelle ecole';majBiblio();const b=[...document.querySelectorAll('.fi summary b')].map(e=>e.textContent);q.value='';majBiblio();return [a,b]})()")],
+             [["Victime de plus de 150 kg"], [0, ["Mineur ou personne sous tutelle"]]])
+    verifier("Aucune note complète au départ : le programme n'en contient pas, elles s'ajoutent sur le téléphone",
+             [pb.locator("#bibEtat .mini").inner_text(), pb.locator(".fi[data-f=sansabri] .fdoc button").text_content(),
+              pb.evaluate("document.documentElement.outerHTML.includes('%PDF')")],
+             ["0 note complète sur 11 sur ce téléphone.", "Note complète : l'ajouter sur ce téléphone", False])
+    pb.set_input_files("#bibFile", [str(note_sa), str(autre)])
+    pb.wait_for_function("bibStock&&bibStock['2023-70']")
+    verifier("Ajout de plusieurs fichiers : la note est reconnue à son nom, le fichier inconnu est signalé",
+             [pb.evaluate("Object.keys(bibStock)"), pb.locator("#toast").inner_text(), pb.locator("#bibEtat .mini").inner_text(),
+              pb.locator(".fi[data-f=sansabri] .fdoc button").inner_text(), pb.evaluate("document.querySelector('.fi[data-f=sansabri]').open")],
+             [["2023-70"], "1 note ajoutée · 1 fichier non reconnu : à ajouter depuis sa fiche", "1 note complète sur 11 sur ce téléphone.", "Lire la note complète", True])
+    pb.locator(".fi[data-f=sansabri] .fdoc button").click()
+    pb.wait_for_function("document.querySelectorAll('#bibPages canvas').length===2", timeout=15000)
+    pb.wait_for_timeout(300)
+    verifier("Lecture : la note s'ouvre dans le programme, toutes ses pages dessinées",
+             [visible(pb, "#bibVue"), pb.locator("#bibTitre").inner_text(), pb.locator("#bibPages canvas").count(),
+              pb.evaluate("(()=>{const c=document.querySelector('#bibPages canvas'),w=c.width,h=c.height,d=c.getContext('2d').getImageData(Math.round(w*0.3),Math.round(h*0.3),1,1).data;return d[2]>200&&d[0]<50})()")],
+             [True, "Consigne opérationnelle 2023-70", 2, True])
+    pb.locator("#bibPlus").click()
+    larg1 = pb.evaluate("document.querySelector('#bibPages canvas').style.width")
+    pb.locator("#bibTour").click()
+    pb.wait_for_function("(()=>{const c=document.querySelector('#bibPages canvas');return c&&c.width>c.height})()", timeout=15000)
+    verifier("Lecteur : agrandir, tourner d'un quart de tour, fermer",
+             [larg1, pb.evaluate("(()=>{const c=document.querySelector('#bibPages canvas');return c.width>c.height})()"),
+              pb.evaluate("(()=>{document.getElementById('bibFermer').click();return [document.getElementById('bibVue').hidden,document.querySelectorAll('#bibPages canvas').length]})()")],
+             ["150%", True, [True, 0]])
+    with pb.expect_file_chooser() as choix_b:
+        pb.evaluate("(()=>{const f=document.querySelector('.fi[data-f=mineur]');f.open=true;f.querySelector('.fdoc button').click()})()")
+    choix_b.value.set_files(str(photo_note))
+    pb.wait_for_function("bibStock&&bibStock['sap05']")
+    pb.evaluate("bibLire('sap05')")
+    pb.wait_for_function("document.querySelectorAll('#bibPages canvas').length===1", timeout=15000)
+    verifier("Depuis une fiche : le fichier choisi devient la note de cette fiche, quel que soit son nom ; une photo se lit aussi",
+             [pb.evaluate("bibStock.sap05.nom"), pb.evaluate("(()=>{const c=document.querySelector('#bibPages canvas');const d=c.getContext('2d').getImageData(5,5,1,1).data;return d[2]>150})()")],
+             ["photo_de_la_fiche.png", True])
+    pb.evaluate("document.getElementById('bibFermer').click()")
+    pb.reload()
+    pb.wait_for_selector("#ngrid button", state="attached")
+    pb.locator(".acc-bib button").click()
+    pb.wait_for_function("bibStock&&Object.keys(bibStock).length===2")
+    verifier("Après rechargement : les notes ajoutées sont toujours sur le téléphone ; la recherche n'est pas une saisie de l'intervention",
+             [pb.locator("#bibEtat .mini").inner_text(), "bibQ" in pb.evaluate("Object.keys(JSON.parse(localStorage.getItem('msgops.v1')).v)")],
+             ["2 notes complètes sur 11 sur ce téléphone.", False])
+    pb.evaluate("reinitialiser();rendre()")
+    pb.evaluate("document.querySelector('[data-br=\"2023-70\"]').click()")
+    pb.wait_for_function("bibStock&&!bibStock['2023-70']")
+    verifier("Nouvelle intervention : les notes restent ; « Retirer » enlève celle qu'on choisit",
+             [pb.evaluate("Object.keys(bibStock)"), pb.locator(".fi[data-f=sansabri] .fdoc button").text_content()], [["sap05"], "Note complète : l'ajouter sur ce téléphone"])
+    pb.evaluate("document.querySelector('.fi[data-f=ipm]').open=true")
+    pb.locator(".fi[data-f=ipm] [data-be=ipm]").click()
+    verifier("Fiche ivresse : un bouton mène à l'écran dédié", [pb.locator(".brand b").inner_text(), visible(pb, "#v-ipm")], ["IVRESSE PUBLIQUE", True])
+    pb.locator("#aHome").click()
+    # rappels en couleur
+    rap = "[...document.querySelectorAll('%s .w.note')].map(e=>e.textContent.replace(/\\s*Fiche$/,''))"
+    pb.evaluate("document.getElementById('sexe').value='Homme';document.getElementById('age').value='50';choisirNature('1');rendre()")
+    pb.locator(".carte[data-e=samu]").click()
+    verifier("Sans rien de particulier : aucun rappel", [pb.evaluate(rap % "#notesBox"), pb.evaluate(rap % "#wC")], [[], []])
+    pb.evaluate("document.getElementById('poids').value='160';[...document.querySelectorAll('#vie .chip')].find(c=>c.dataset.v==='sans abri').click();document.getElementById('histlibre').value='Victime déjà perfusée par son infirmière, agitation';rendre()")
+    attendus = ["Plus de 150 kg : brancard bariatrique à faire demander par le COS, charge limite 290 kg.",
+                "Victime perfusée : transport seulement après autorisation du médecin régulateur.",
+                "Personne sans abri : tout passe par le CTA. Refus : décharge devant témoin, information des FSI et de l'élu.",
+                "Troubles psychiatriques : aucune contrainte par les sapeurs-pompiers. Sangler seulement sous le contrôle des FSI."]
+    verifier("Rappels bleus sur l'écran du bilan : poids, perfusion, sans abri, troubles psychiatriques ; l'annonce au SAMU n'est pas modifiée",
+             [pb.evaluate(rap % "#notesBox"), pb.evaluate("document.querySelector('#notesBox .w').className"), "brancard" in pb.evaluate("bAnnonce()")],
+             [attendus, "w in note", False])
+    pb.locator("#aHome").click()
+    pb.locator(".carte[data-e=cr]").click()
+    verifier("Les mêmes rappels sous le compte rendu, après les contrôles habituels, sans toucher au message",
+             [pb.evaluate(rap % "#wC"), "brancard" in pb.input_value("#out")], [attendus, False])
+    pb.locator("#wC .w.note [data-fiche=bariatrique]").click()
+    pb.wait_for_function("(()=>{const f=document.querySelector('.fi[data-f=bariatrique]');return f&&f.open})()")
+    verifier("« Fiche » : le rappel ouvre la bonne fiche de la bibliothèque", [pb.locator(".brand b").inner_text(), pb.evaluate("document.querySelector('.fi[data-f=bariatrique]').open")],
+             ["BIBLIOTHÈQUE", True])
+    pb.locator("#aHome").click()
+    pb.evaluate("reinitialiser();applyType('ROUTIER',true);rendre()")
+    pb.locator(".carte[data-e=ambiance]").click()
+    verifier("Accident de la route à 10 heures : pas de rappel de nuit", [pb.evaluate(rap % "#wC"), pb.evaluate("faitNuit()")], [[], False])
+    pb.clock.set_fixed_time("2026-12-09T22:15:00")
+    pb.evaluate("rendre()")
+    verifier("Accident de la route à 22 h 15 : rappel du départ type de nuit, dans l'ambiance seulement",
+             [pb.evaluate(rap % "#wC"), pb.evaluate("faitNuit()")],
+             [["Accident de nuit : départ type VSAV + VSR ou VPA + VLCG. Zone éclairée ou sécurisée par les FSI : le COS peut annuler."], True])
+    verifier("Hauteur du soleil à Cognac : 68 degrés au solstice d'été à midi solaire, sous l'horizon à 18 heures en décembre, levé à 21 heures en juin",
+             pb.evaluate("[Math.round(soleilHaut(new Date('2026-06-21T12:02:00Z'))),soleilHaut(new Date('2026-12-09T17:00:00Z'))<-0.83,soleilHaut(new Date('2026-06-21T19:00:00Z'))>0]"),
+             [68, True, True])
+    pb.evaluate("applyType('SAP',true);document.getElementById('age').value='9';document.getElementById('sexe').value='Femme';choisirNature('1');rendre()")
+    pb.evaluate("document.querySelector('#rlAcc .chip[data-v=etab]').click();document.querySelector('#rlPlace .chip[data-v=cellule]').click()")
+    verifier("Mineure transportée avec un accompagnant : rappel du nombre de places",
+             pb.evaluate(rap % "#wC"), ["Places dans le VSAV : 4 personnes au plus en plus de la victime dans les VSAV des centres mixtes, toutes ceinturées."])
+    verifier("Bibliothèque et rappels : aucune erreur JavaScript", json.dumps(eb), "[]")
+    pb.close()
 
     # ── photo d'ordonnance : le programme interroge Claude lui-même (le service est simulé, aucun appel réel)
     import base64, struct, zlib, tempfile
