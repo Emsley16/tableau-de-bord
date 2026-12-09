@@ -1174,7 +1174,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.09e";
+const VERSION="2026.12.09f";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -2894,6 +2894,7 @@ function dicCases(){
     txt("nature_libre","Nature précisée","natlib","la nature en quelques mots, sans article, quand aucune valeur de \"nature\" ne convient : « brûlure », « piqûre de guêpe », « intoxication au monoxyde de carbone »"),
     txt("nature_precision","Précision de la nature","natprec","complément de \"nature\", s'il est dit : « d'une échelle, d'environ 3 mètres »"),
     une("categorie","Catégorie de la victime","etat","IMP = impliquée, UR = urgence relative, UA = urgence absolue, DCD = décédée"),
+    {k:"autres_victimes",l:"Autres victimes",t:"vics",d:"toutes les victimes en plus de la première, quel que soit le véhicule ou l'endroit où elles se trouvent. Liste d'objets, un par victime : {\"categorie\":\"IMP\" | \"UR\" | \"UA\" | \"DCD\",\"sexe\":\"Homme\" ou \"Femme\",\"age\":nombre,\"incarceree\":true,\"constat\":\"ce qu'elle présente\"} ; \"categorie\" est obligatoire, le reste seulement si c'est dit"},
     plus("etat","État de la victime","aggrav"),
     txt("constat","Constat","aggravlib","ce que présente la victime, avec son article : « une brûlure sur le dos de la main gauche », « une déformation du poignet droit »"),
     txt("commune","Commune","commune"),
@@ -3011,6 +3012,7 @@ function dicConsigne(C){
   "- Ne recopie aucun nom de personne ; s'il en dicte un, ignore-le.\n"+
   "- Une tension dictée « 14/8 », « 14 8 » ou « 14 sur 8 » vaut 140 et 80.\n"+
   "- Un accident de la route se signale par \"accident_route\" à true et \"nature\" à « Accident de la route » ; remplis alors aussi les cases marquées « accident de la route » : véhicule, antagoniste, collision, cinétique, situation de la victime dans le véhicule, actions.\n"+
+  "- Plusieurs victimes : la première dictée va dans \"sexe\", \"age\" et \"categorie\" ; chacune des autres est un objet de \"autres_victimes\". Compte-les : trois victimes dictées donnent la première dans ses cases et deux objets dans \"autres_victimes\". Une catégorie dite pour une victime (« une UR », « un impliqué ») suffit à la compter.\n"+
   "- \"nature\" ou \"nature_libre\" dit ce qui est constaté, et \"constat\" ne le répète pas. Une lésion unique va dans \"nature_libre\" avec sa localisation (« brûlure du dos de la main gauche ») ; \"constat\" ne sert qu'à ce que la victime présente en plus.\n"+
   "- Les textes libres sont courts, en minuscules, sans point final.\n"+
   "- \"categorie\", \"anticoagulant\", \"demande_codis\" et \"demande_samu\" ne se remplissent que si c'est dit explicitement.\n\n"+
@@ -3086,6 +3088,21 @@ function dicLire(rep,C){
     }else if(c.t==="bool"){
       if(!(v===true||/^(true|oui|vrai|1)$/i.test(String(v).trim())))return;
       it.v=true;it.aff=c.oui||"oui";
+    }else if(c.t==="vics"){
+      const CAT={imp:"IMP","impliqué":"IMP","impliquée":"IMP",implique:"IMP",impliquee:"IMP",ur:"UR","urgence relative":"UR",ua:"UA","urgence absolue":"UA",
+        dcd:"DCD","décédé":"DCD","décédée":"DCD",decede:"DCD",decedee:"DCD"},l=[];
+      (Array.isArray(v)?v:[v]).forEach(x=>{
+        if(!x||typeof x!=="object")return rejet(c,x,"victime illisible");
+        const cat=CAT[String(x.categorie||x.etat||x.gravite||"").trim().toLowerCase()];
+        if(!cat)return rejet(c,x,"catégorie non dictée (impliquée, UR, UA, décédée)");
+        const sx=SEXES[String(x.sexe||"").trim().toLowerCase()]||"",a=x.age==null||x.age===""?null:nb(x.age);
+        l.push({sexe:sx==="Femme"?"féminin":sx==="Homme"?"masculin":"",age:a!==null&&a>=0&&a<=120?String(Math.round(a)):"",etat:cat,
+          inc:x.incarceree===true||/^(true|oui|vrai|1)$/i.test(String(x.incarceree==null?"":x.incarceree).trim()),pb:String(x.constat||"").trim().replace(/[.\s]+$/,"").slice(0,120)});
+      });
+      if(!l.length)return;
+      it.v=l.slice(0,12);
+      it.aff=it.v.map((x,i)=>ordinale(i+2)+" victime : "+[x.sexe==="féminin"?"femme":x.sexe==="masculin"?"homme":"",x.age?x.age+" ans":"",ETATS_R[x.etat],
+        x.inc?"incarcérée":"",x.pb].filter(Boolean).join(", ")).join(" ; ");
     }else if(c.t==="pbs"){
       const l=(Array.isArray(v)?v:[v]).map(x=>typeof x==="object"&&x?{p:String(x.constate||x.probleme||"").trim(),a:String(x.fait||x.action||"").trim()}:{p:String(x).trim(),a:""}).filter(x=>x.p||x.a);
       if(!l.length)return;it.v=l;it.aff=l.map(x=>x.p+(x.a?" → "+x.a:"")).join(" ; ");
@@ -3161,6 +3178,23 @@ function dicPoser(it){
   if(c.t==="gly"){$("#gly").value=fr2(v.n);$("#glyu").value=v.u;return true;}
   if(c.t==="route"){if(S.type!=="ROUTIER")applyType("ROUTIER",true);return true;}   // même effet que l'appui sur « Routier »
   if(c.t==="bool"){return appui(c.g,c.bv);}
+  if(c.t==="vics"){
+    // secours routier : une fiche par victime ; secours à personne : la liste des autres victimes.
+    // Une victime déjà saisie ou déjà dictée n'est pas ajoutée une seconde fois : la dictée la complète.
+    const rt=S.type==="ROUTIER",arr=rt?S.rX:S.sapX,pris=new Set();let n=0;
+    const cat=b=>rt?b.etat:b.gravite,meme=(a,b)=>!a||!b||String(a)===String(b);
+    v.forEach(x=>{
+      const i=arr.findIndex((b,k)=>!pris.has(k)&&cat(b)===x.etat&&meme(b.sexe,x.sexe)&&meme(b.age,x.age));
+      if(i>=0){const b=arr[i];pris.add(i);
+        if(!b.sexe&&x.sexe){b.sexe=x.sexe;n++;}
+        if(!b.age&&x.age){b.age=x.age;n++;}
+        if(rt&&x.inc&&!b.inc){b.inc=true;n++;}
+        if(!rt&&x.pb&&!b.pb){b.pb=x.pb;n++;}
+        return;}
+      arr.push(rt?{sexe:x.sexe,age:x.age,etat:x.etat,inc:x.inc,vecteur:"",ch:""}:{nb:1,qualif:"",gravite:x.etat,sexe:x.sexe,age:x.age,pb:x.pb});
+      pris.add(arr.length-1);n++;
+    });
+    renderXV();return n>0;}
   if(c.t==="pbs"){pbs=pbs.filter(x=>x.p||x.a).concat(v.filter(x=>!pbs.some(y=>y.p===x.p&&y.a===x.a)));if(!pbs.length)pbs=[{p:"",a:""}];buildPbs();return true;}
   if(c.t==="hist"){
     if(c.f.t==="txt"){const e=$("#"+c.k);if(!e)return false;e.value=v;return true;}
@@ -3325,7 +3359,7 @@ function renderXV(){
   const qopt=v=>QUALIF.map(q=>'<option value="'+esc(q.v)+'"'+(q.v===v?" selected":"")+'>'+q.l+'</option>').join("");
   const gopt=v=>[["","—"]].concat(GRAV.map(g=>[g[1],g[1]])).map(g=>'<option value="'+g[0]+'"'+(g[0]===v?" selected":"")+'>'+g[1]+'</option>').join("");
   const eopt=v=>GRAV.map(g=>'<option value="'+g[1]+'"'+(g[1]===v?" selected":"")+'>'+g[0]+'</option>').join("");
-  const sopt=v=>[["masculin","Masculin"],["féminin","Féminin"]].map(g=>'<option value="'+g[0]+'"'+(g[0]===v?" selected":"")+'>'+g[1]+'</option>').join("");
+  const sopt=v=>[["","Sexe"],["masculin","Masculin"],["féminin","Féminin"]].map(g=>'<option value="'+g[0]+'"'+(g[0]===v?" selected":"")+'>'+g[1]+'</option>').join("");
   if(S.type==="SAP"){
     $("#xv").innerHTML=S.sapX.map((b,i)=>
       '<div class="xl"><input type="number" min="1" inputmode="numeric" value="'+esc(b.nb)+'" data-xi="'+i+'" data-xk="nb" aria-label="Nombre">'+

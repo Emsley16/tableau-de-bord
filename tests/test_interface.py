@@ -1039,6 +1039,49 @@ with sync_playwright() as pw:
     verifier("Lésion et tête : aucune erreur JavaScript", json.dumps(et), "[]")
     pt_.close()
 
+    # ── dictée : plusieurs victimes (accident à deux voitures et trois victimes du 9 décembre)
+    ctxv = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    pv = ctxv.new_page()
+    ev = []
+    pv.on("pageerror", lambda e: ev.append(str(e)))
+    pv.goto(V2)
+    pv.wait_for_selector("#ngrid button", state="attached")
+    dictee_v = """(j=>{dicProp=dicLire(JSON.stringify(j),dicCases());dicAfficher();
+      const l=[...document.querySelectorAll('#dicCtl .dci')].map(x=>x.querySelector('b').textContent+' = '+x.querySelector('span').childNodes[1].textContent);
+      const non=dicProp.non.slice();dicReporter();return {l,non};})"""
+    r1 = pv.evaluate(dictee_v, {"cases": {"accident_route": True, "nature": "Accident de la route", "commune": "Cognac", "vehicule": "un véhicule léger",
+                                          "antagoniste": "un véhicule léger", "categorie": "UR",
+                                          "autres_victimes": [{"categorie": "impliquée"}, {"categorie": "UR", "sexe": "femme", "age": 60}, {"sexe": "homme"}]}})
+    pv.locator(".carte[data-e=ambiance]").click()
+    verifier("Dictée, trois victimes dans deux voitures : la première dans ses cases, les deux autres ajoutées ; une victime sans catégorie n'est pas inventée",
+             [[x for x in r1["l"] if x.startswith(("Catégorie", "Autres"))], [x for x in r1["non"] if x.startswith("Autres")],
+              pv.evaluate("[S.type,S.rX.length,S.rX.map(b=>[b.sexe,b.age,b.etat].join('/')).join(' ')]")],
+             [["Catégorie de la victime = UR · urgence relative", "Autres victimes = deuxième victime : impliquée ; troisième victime : femme, 60 ans, UR"],
+              ['Autres victimes : {"sexe":"homme"} — catégorie non dictée (impliquée, UR, UA, décédée)'],
+              ["ROUTIER", 2, "//IMP féminin/60/UR"]])
+    verifier("Message d'ambiance : les trois victimes sont au bilan humain", "Bilan humain provisoire : 2 victimes UR, 1 victime impliquée" in pv.input_value("#out"), True)
+    verifier("Une victime dictée sans son sexe n'est pas affichée « Masculin »",
+             pv.evaluate("[...document.querySelectorAll('#xv select[data-xk=sexe]')].map(e=>e.options[e.selectedIndex].text)"), ["Sexe", "Féminin"])
+    pv.locator("#aHome").click()
+    pv.evaluate(dictee_v, {"cases": {"categorie": "UR", "autres_victimes": [{"categorie": "IMP", "sexe": "Homme", "age": 35, "incarceree": True},
+                                                                              {"categorie": "UR", "sexe": "Femme", "age": 60}]}})
+    verifier("Deuxième dictée des mêmes victimes : aucune en double, les précisions complètent la victime déjà notée",
+             pv.evaluate("[S.rX.length,S.rX.map(b=>[b.sexe,b.age,b.etat,b.inc].join('/')).join(' ')]"), [2, "masculin/35/IMP/true féminin/60/UR/false"])
+    pv.evaluate(dictee_v, {"cases": {"autres_victimes": [{"categorie": "UA", "sexe": "Homme"}]}})
+    pv.locator(".carte[data-e=ambiance]").click()
+    verifier("Troisième dictée, une victime de plus : elle s'ajoute", [pv.evaluate("S.rX.length"),
+             "Bilan humain provisoire : 1 victime UA, 2 victimes UR, 1 victime impliquée" in pv.input_value("#out")], [3, True])
+    pv.locator("#aHome").click()
+    pv.evaluate("reinitialiser();applyType('SAP',true);rendre()")
+    pv.evaluate(dictee_v, {"cases": {"sexe": "Homme", "age": 50, "nature": "Malaise", "categorie": "UR",
+                                     "autres_victimes": [{"categorie": "UR", "sexe": "Femme", "age": 48, "constat": "des nausées"}]}})
+    verifier("Secours à personne : l'autre victime dictée rejoint la liste des autres victimes, avec ce qu'elle présente",
+             pv.evaluate("[S.type,S.sapX.length,S.sapX.map(b=>[b.nb,b.gravite,b.sexe,b.age,b.pb].join('/')).join(' ')]"), ["SAP", 1, "1/UR/féminin/48/des nausées"])
+    verifier("Consigne de la dictée : la case des autres victimes et la règle de comptage y figurent",
+             ['"autres_victimes"' in pv.evaluate("dicConsigne(dicCases())"), "trois victimes dictées" in pv.evaluate("dicConsigne(dicCases())")], [True, True])
+    verifier("Dictée à plusieurs victimes : aucune erreur JavaScript", json.dumps(ev), "[]")
+    pv.close()
+
     # ── bibliothèque des notes de service : fiche réflexe, date, note complète gardée sur le téléphone ; rappels en couleur
     def pdf_essai(pages=2):
         """Un petit PDF valide, sans police : un rectangle bleu par page."""
