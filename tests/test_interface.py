@@ -958,8 +958,31 @@ with sync_playwright() as pw:
              [visible(pt_, "#teteSch"), pt_.evaluate("(()=>{const i=document.getElementById('teteSch');return i.tagName+' '+(i.naturalWidth>0)})()"),
               pt_.locator("#teteZ .chip small").all_inner_texts(), pt_.locator("#teteC .chip").all_inner_texts(), pt_.evaluate("one('teteZ')+one('teteC')")],
              [True, "IMG true", ["région frontale", "région pariétale", "région temporale", "région occipitale"], ["Gauche", "Droite"], ""])
-    pt_.locator("#teteSch").click()
-    verifier("L'image n'est qu'un repère : la toucher ne choisit rien et n'écrit rien", pt_.evaluate("one('teteZ')+one('teteC')+raw('pq_r')"), "")
+    def toucher(fx, fy):
+        b = pt_.locator("#teteSch").bounding_box()
+        pt_.mouse.click(b["x"] + b["width"] * fx, b["y"] + b["height"] * fy)
+        pt_.wait_for_timeout(30)
+        return [pt_.input_value("#pq_r"), pt_.evaluate("one('teteZ')+'/'+one('teteC')"), pt_.evaluate("!document.getElementById('tetePt').hidden")]
+    pt_.locator("#teteSch").scroll_into_view_if_needed()
+    verifier("Appui hors de la tête (coin de l'image) : rien n'est choisi, rien n'est écrit", toucher(0.03, 0.03), ["", "/", False])
+    verifier("Appui sur l'image : la zone et le côté touchés sont écrits, les choix écrits suivent, un repère marque l'endroit",
+             [toucher(0.30, 0.55), toucher(0.85, 0.45), toucher(0.12, 0.50), toucher(0.70, 0.20), toucher(0.25, 0.86)],
+             [["à la tête, en région pariétale gauche", "pariétale/gauche", True], ["à la tête, en région temporale droite", "temporale/droite", True],
+              ["à la tête, en région temporale gauche", "temporale/gauche", True], ["à la tête, en région frontale droite", "frontale/droite", True],
+              ["à la tête, en région occipitale gauche", "occipitale/gauche", True]])
+    verifier("Appui sur la ligne médiane : la zone sans côté ; sur le mot « Pariétal » de l'image aussi",
+             [toucher(0.50, 0.20)[:2], toucher(0.50, 0.54)[:2], toucher(0.50, 0.88)[:2]],
+             [["à la tête, en région frontale", "frontale/"], ["à la tête, en région pariétale", "pariétale/"], ["à la tête, en région occipitale", "occipitale/"]])
+    verifier("Chaque case de l'image a sa zone : les quatre zones existent, la grille est symétrique",
+             pt_.evaluate("""[TETE_GRILLE.length===TETE_L*TETE_H,[...new Set(TETE_GRILLE)].sort().join(''),
+               [...Array(TETE_H).keys()].every(y=>{const r=TETE_GRILLE.substr(y*TETE_L,TETE_L);return [...r].every((c,x)=>(c==='.')===(r[TETE_L-1-x]==='.'))})]"""),
+             [True, ".FOPT", True])
+    pt_.locator("#teteZ .chip[data-v='frontale']").click()
+    pt_.wait_for_timeout(30)
+    verifier("Retour au choix écrit : il remplace l'appui, le repère de l'image disparaît",
+             [pt_.input_value("#pq_r"), pt_.evaluate("document.getElementById('tetePt').hidden")], ["à la tête, en région frontale", True])
+    pt_.locator("#teteZ .chip[data-v='frontale']").click()
+    pt_.wait_for_timeout(30)
     pt_.locator("#teteZ .chip[data-v='pariétale']").click()
     pt_.wait_for_timeout(30)
     verifier("Tête, un appui sur un choix écrit : la région est écrite", pt_.input_value("#pq_r"), "à la tête, en région pariétale")
