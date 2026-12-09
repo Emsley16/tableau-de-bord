@@ -999,6 +999,58 @@ with sync_playwright() as pw:
     pt_.locator("#teteZ .chip[data-v='pariétale']").click()
     pt_.locator("#teteC .chip[data-v=gauche]").click()
     pt_.wait_for_timeout(30)
+    # le ventre : neuf régions, par appui sur l'image ou par écrit
+    pt_.locator("#ventreBtn").click()
+    def toucher_v(fx, fy):
+        b = pt_.locator("#ventreSch").bounding_box()
+        pt_.mouse.click(b["x"] + b["width"] * fx, b["y"] + b["height"] * fy)
+        pt_.wait_for_timeout(30)
+        return [pt_.input_value("#pq_r"), pt_.evaluate("one('ventreZ')"), pt_.evaluate("!document.getElementById('ventrePt').hidden")]
+    pt_.locator("#ventreSch").scroll_into_view_if_needed()
+    verifier("Ventre : l'image et neuf choix écrits rangés comme elle, le côté droit de la victime à gauche ; rien de présélectionné",
+             [pt_.evaluate("(()=>{const i=document.getElementById('ventreSch');return i.tagName+' '+(i.naturalWidth>0)})()"),
+              pt_.locator("#ventreZ .chip small").all_inner_texts(), pt_.evaluate("one('ventreZ')")],
+             ["IMG true", ["hypochondre droit", "région épigastrique", "hypochondre gauche", "flanc droit", "région ombilicale", "flanc gauche",
+                           "fosse iliaque droite", "région hypogastrique", "fosse iliaque gauche"], ""])
+    verifier("Ventre, appui hors des régions (épaule, short) : rien n'est choisi", [toucher_v(0.03, 0.03)[1], toucher_v(0.50, 0.98)[1]], ["", ""])
+    verifier("Ventre, appui sur chaque région de l'image : elle est écrite, le choix écrit suit, un repère marque l'endroit",
+             [toucher_v(0.20, 0.25), toucher_v(0.50, 0.25), toucher_v(0.80, 0.25), toucher_v(0.20, 0.48), toucher_v(0.50, 0.48), toucher_v(0.80, 0.48),
+              toucher_v(0.22, 0.75), toucher_v(0.50, 0.75), toucher_v(0.78, 0.75)],
+             [["au ventre, dans l'hypochondre droit", "hypochondre droit", True], ["au ventre, en région épigastrique", "épigastrique", True],
+              ["au ventre, dans l'hypochondre gauche", "hypochondre gauche", True], ["au ventre, dans le flanc droit", "flanc droit", True],
+              ["au ventre, en région ombilicale", "ombilicale", True], ["au ventre, dans le flanc gauche", "flanc gauche", True],
+              ["au ventre, dans la fosse iliaque droite", "fosse iliaque droite", True], ["au ventre, en région hypogastrique", "hypogastrique", True],
+              ["au ventre, dans la fosse iliaque gauche", "fosse iliaque gauche", True]])
+    verifier("Ventre, appui sur une étiquette de l'image (« Flanc droit », le nombril) : la région qui la porte",
+             [toucher_v(0.24, 0.47)[1], toucher_v(0.52, 0.58)[1]], ["flanc droit", "ombilicale"])
+    pt_.locator("#ventreZ .chip[data-v='hypogastrique']").click()
+    pt_.wait_for_timeout(30)
+    verifier("Ventre, choix écrit : il remplace l'appui, le repère disparaît ; l'annonce traduit le terme",
+             [pt_.input_value("#pq_r"), pt_.evaluate("document.getElementById('ventrePt').hidden"),
+              pt_.evaluate("gloses('douleur au ventre, en région hypogastrique').join('|')")],
+             ["au ventre, en région hypogastrique", True, "région hypogastrique : le bas du ventre, au centre"])
+    verifier("Chaque case de l'image du ventre a sa région : neuf régions, pas une de plus",
+             pt_.evaluate("[VENTRE_GRILLE.length===VENTRE_L*VENTRE_H,[...new Set(VENTRE_GRILLE)].sort().join('')]"), [True, ".ABCDEFGHI"])
+    pt_.locator("#teteSch").scroll_into_view_if_needed()
+    toucher(0.30, 0.55)
+    verifier("Une seule région à la fois : choisir une zone de la tête efface le choix du ventre, et inversement",
+             [pt_.input_value("#pq_r"), pt_.evaluate("one('ventreZ')"),
+              pt_.evaluate("(()=>{document.querySelector('#ventreZ .chip[data-v=\"flanc gauche\"]').click();return 1})()")],
+             ["à la tête, en région pariétale gauche", "", 1])
+    pt_.wait_for_timeout(40)
+    verifier("… et inversement", [pt_.input_value("#pq_r"), pt_.evaluate("one('teteZ')+one('teteC')"), pt_.evaluate("document.getElementById('tetePt').hidden")],
+             ["au ventre, dans le flanc gauche", "", True])
+    pt_.locator("#ventreZ .chip[data-v='flanc gauche']").click()
+    pt_.wait_for_timeout(30)
+    verifier("Région du ventre décochée : la région écrite est retirée", pt_.input_value("#pq_r"), "")
+    pt_.evaluate("document.getElementById('pq_r').value=\"au ventre, dans la fosse iliaque droite\";document.getElementById('ventreBtn').click();document.getElementById('ventreBtn').click()")
+    verifier("Région du ventre dictée : le bouton « Ventre » la reprend dans les choix écrits ; la consigne de la dictée donne les neuf formules",
+             [pt_.evaluate("one('ventreZ')"), "dans la fosse iliaque droite" in pt_.evaluate("dicConsigne(dicCases())")], ["fosse iliaque droite", True])
+    pt_.evaluate("document.querySelector('#ventreZ .chip[data-v=\"fosse iliaque droite\"]').click()")
+    pt_.wait_for_timeout(40)
+    pt_.locator("#teteZ .chip[data-v='pariétale']").click()
+    pt_.locator("#teteC .chip[data-v=gauche]").click()
+    pt_.wait_for_timeout(30)
     pt_.locator("#les_t .chip[data-v=plaie]").click()
     pt_.fill("#pq_p", "coup de chaîne de vélo")
     pt_.locator("#pq_q .chip[data-v=pulsatile]").click()
