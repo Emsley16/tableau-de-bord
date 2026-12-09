@@ -72,8 +72,8 @@ with sync_playwright() as pw:
     # ── accueil
     page, err, ctx = ouvrir(nav, V2)
     verifier("Accueil affiché à l'ouverture", [visible(page, "#v-accueil"), visible(page, "#v-saisie"), visible(page, "#v-codis")], [True, False, False])
-    verifier("Quatre messages proposés", page.locator(".carte .ct b").all_inner_texts(), ["Ambiance", "Complément", "Bilan SAMU", "Compte rendu"])
-    verifier("États de départ", page.locator(".carte .ce").all_inner_texts(), ["À faire", "Si besoin", "À faire", "À faire"])
+    verifier("Quatre messages proposés", page.locator(".carte:not(.ipmc) .ct b").all_inner_texts(), ["Ambiance", "Complément", "Bilan SAMU", "Compte rendu"])
+    verifier("États de départ", page.locator(".carte:not(.ipmc) .ce").all_inner_texts(), ["À faire", "Si besoin", "À faire", "À faire"])
     verifier("Le premier message à passer est mis en avant", page.locator(".carte.actif .ct b").all_inner_texts(), ["Ambiance"])
     verifier("Engin et type d'intervention à l'accueil", [visible(page, "#engin"), visible(page, "#typeSeg")], [True, True])
     verifier("Navigation d'origine masquée", [visible(page, ".dock"), visible(page, "#phSeg")], [False, False])
@@ -134,7 +134,7 @@ with sync_playwright() as pw:
              [["Ambiance · radio"], True, "Copier le message passé"])
     verifier("Message passé : retour à l'accueil", [visible(page, "#v-accueil"), visible(page, "#v-saisie")], [True, False])
     verifier("Message passé : l'ambiance est notée, le suivant est mis en avant",
-             [page.locator(".carte .ce").all_inner_texts(), page.locator(".carte.actif .ct b").all_inner_texts()],
+             [page.locator(".carte:not(.ipmc) .ce").all_inner_texts(), page.locator(".carte.actif .ct b").all_inner_texts()],
              [["Passé", "Si besoin", "À faire", "À faire"], ["Bilan SAMU"]])
 
     # ── compte rendu
@@ -202,7 +202,7 @@ with sync_playwright() as pw:
     page.fill("#en", "6")
     verifier("Bilan SAMU : la ligne repliée résume ce qui est saisi", page.locator("#pqEtat").inner_text(), "Douleur cotée 6 sur 10.")
     page.locator("#passeS").click()
-    verifier("Bilan passé : noté à l'accueil", page.locator(".carte .ce").all_inner_texts(), ["Passé", "1 passé", "Passé", "À faire"])
+    verifier("Bilan passé : noté à l'accueil", page.locator(".carte:not(.ipmc) .ce").all_inner_texts(), ["Passé", "1 passé", "Passé", "À faire"])
     verifier("Journal : ambiance, complément et bilan, dans l'ordre",
              [page.evaluate("S.journal.map(m=>m.l)"), page.locator("#copJ").inner_text()],
              [["Ambiance · radio", "Complément n° 1 · radio", "Bilan SAMU"], "Copier les 3 messages passés"])
@@ -250,14 +250,14 @@ with sync_playwright() as pw:
     page.reload()
     page.wait_for_selector("#ngrid button", state="attached")
     verifier("Rechargement : accueil et états conservés",
-             [visible(page, "#v-accueil"), page.locator(".carte .ce").all_inner_texts(), page.input_value("#commune")],
+             [visible(page, "#v-accueil"), page.locator(".carte:not(.ipmc) .ce").all_inner_texts(), page.input_value("#commune")],
              [True, ["Passé", "1 passé", "Passé", "À faire"], "Javrezac"])
 
     # ── nouvelle intervention
     page.locator("#rst").click()
     page.locator("#rst").click()
     verifier("Nouvelle intervention : tout repart de zéro, à l'accueil",
-             [visible(page, "#v-accueil"), page.locator(".carte .ce").all_inner_texts(), page.input_value("#age"), visible(page, "#copJ")],
+             [visible(page, "#v-accueil"), page.locator(".carte:not(.ipmc) .ce").all_inner_texts(), page.input_value("#age"), visible(page, "#copJ")],
              [True, ["À faire", "Si besoin", "À faire", "À faire"], "", False])
     page.locator(".acc-outils button[data-e=reglages]").click()
     page.locator("#s10 summary").click()
@@ -408,7 +408,7 @@ with sync_playwright() as pw:
     DICTE = "je suis face à une femme de 74 ans qui a chuté d'une échelle d'environ 3 mètres elle a une tension de 14 huit et un pou à 97"
     etat_cases = "[raw('sexe'),raw('age'),one('titrec'),raw('natprec'),raw('aggravlib'),raw('pas'),raw('pad'),raw('fc'),raw('spo2'),String(gcsTot()||''),multi('atcd-c').join('+'),raw('atcd'),raw('ttt'),one('delaic'),one('ctxlieu'),multi('teg').join('+'),raw('fr'),one('etat'),raw('gly')]"
     verifier("Accueil : le bouton de dictée est au-dessus des quatre messages",
-             [pd.locator("#dicBtn b").inner_text(), pd.locator(".carte").count(),
+             [pd.locator("#dicBtn b").inner_text(), pd.locator(".carte:not(.ipmc)").count(),
               pd.evaluate("document.getElementById('dicBtn').compareDocumentPosition(document.querySelector('.carte'))&4")], ["Dicter l'intervention", 4, 4])
     pd.locator("#dicBtn").click()
     verifier("Dictée : l'écran s'ouvre, le contrôle est caché",
@@ -650,6 +650,123 @@ with sync_playwright() as pw:
     pd.evaluate("applyType('SAP',true);reinitialiser();rendre()")
     verifier("Dictée : aucune erreur JavaScript", json.dumps(ed), "[]")
     pd.close()
+
+    # ── ivresse publique manifeste : consigne opérationnelle 2026-19 (horloge simulée, départ à 22 h 15)
+    ctxi = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    pi = ctxi.new_page()
+    ei = []
+    pi.on("pageerror", lambda e: ei.append(str(e)))
+    pi.clock.install(time="2026-12-09T22:15:00")
+    pi.goto(V2)
+    pi.wait_for_selector("#ngrid button", state="attached")
+    pi.clock.pause_at("2026-12-09T22:15:30")   # le temps n'avance plus que par les avances demandées ci-dessous
+    def clic(sel, n=None):
+        (pi.locator(sel) if n is None else pi.locator(sel).nth(n)).click()
+        pi.clock.run_for(30)
+    carte = ".carte[data-e=ipm]"
+    verifier("Accueil : cinq cartes, la cinquième pour l'ivresse publique manifeste, « Si besoin » tant qu'elle ne sert pas",
+             [pi.locator(".carte").count(), pi.locator(".carte").last.locator("b").inner_text(), pi.locator(carte + " .ce").inner_text(),
+              pi.evaluate("[...document.querySelectorAll('.carte')].map(c=>c.dataset.e).join(',')")],
+             [5, "Ivresse publique manifeste", "Si besoin", "ambiance,comp,samu,cr,ipm"])
+    pi.locator(".carte[data-e=ambiance]").click()
+    pi.evaluate("document.querySelector('#renf .chip[data-r=\"Forces de l\\'ordre\"]').click()")
+    verifier("Sigle FSI rappelé dans les libellés, pas dans les messages",
+             [pi.evaluate("document.querySelector('#renf .chip[data-r=\"Forces de l\\'ordre\"]').textContent"),
+              pi.evaluate("[...document.querySelectorAll('#surlieux .chip')].find(c=>c.dataset.v===\"forces de l'ordre\").textContent"),
+              "Je demande : Forces de l'ordre" in pi.input_value("#out"), "FSI" in pi.input_value("#out")],
+             ["Forces de l'ordre (FSI)", "Forces de l'ordre (FSI)", True, False])
+    clic("#aHome")
+    clic(carte)
+    avis = "[...document.querySelectorAll('#ipmAvis .ipmav')].map(x=>x.textContent)"
+    verifier("IPM : les cinq signes de la consigne sont rappelés",
+             [pi.locator(".brand b").inner_text(), [c.inner_text() for c in pi.locator("#ipmSig .chip").all()]],
+             ["IVRESSE PUBLIQUE", ["Haleine fortement alcoolisée", "Propos incohérents", "Démarche titubante", "Perte d'équilibre", "Yeux vitreux"]])
+    verifier("IPM, rien de coché : pas de message, le programme dit ce qui manque",
+             [visible(pi, "#ipmM1Box"), visible(pi, "#ipmM2Box"), pi.evaluate(avis)],
+             [False, False, ["Sexe et âge de la personne à renseigner dans l'ambiance ou par la dictée.",
+                             "Régulation CRRA 15 d'abord : le message ne se passe qu'après la décision du médecin régulateur.",
+                             "Si le régulateur fait transporter : pas de demande de FSI, compte rendu habituel.",
+                             "Si un tiers de confiance proche et identifié prend la personne en charge : pas de demande de FSI."]])
+    pi.evaluate("document.getElementById('sexe').value='Femme';document.getElementById('age').value='43';rendre();sauver()")
+    clic("#ipmCond .chip[data-v=regul]")
+    clic("#ipmCond .chip[data-v=nontransport]")
+    verifier("IPM, tiers de confiance non écarté : toujours pas de message",
+             [visible(pi, "#ipmM1Box"), pi.evaluate(avis)],
+             [False, ["Si un tiers de confiance proche et identifié prend la personne en charge : pas de demande de FSI."]])
+    clic("#ipmCond .chip[data-v=sanstiers]")
+    M1 = ("Après régulation CRRA 15, sommes en présence d'une femme de 43 ans en état d'ivresse publique manifeste. Je demande les FSI et l'information "
+          "de l'autorité municipale ainsi que la requalification de l'intervention en « Ivresse Publique Manifeste ».")
+    verifier("IPM, trois conditions réunies : le message de la consigne, avec l'indicatif à la radio",
+             [visible(pi, "#ipmM1Box"), pi.locator("#ipmM1").inner_text(), pi.evaluate(avis)],
+             [True, "CODIS 16 de VSAV 1 Cognac\n" + M1, ["Les trois conditions de la consigne sont réunies : le message peut être passé."]])
+    clic("#ipmSup button[data-s=ecrit]")
+    verifier("IPM à l'écrit : la même phrase, sans l'indicatif", [pi.locator("#ipmM1").inner_text(), pi.evaluate("S.sup")], [M1, "ecrit"])
+    clic("#ipmSup button[data-s=radio]")
+    pi.evaluate("document.getElementById('age').value='16';rendre()")
+    clic("#ipmIssue .chip", 2)
+    clic("#ipmFin")
+    verifier("IPM, mineur : rappel de la consigne, et il ne peut pas être noté comme laissé sur les lieux",
+             [pi.evaluate(avis)[0], "d'une adolescente de 16 ans" in pi.locator("#ipmM1").inner_text(),
+              pi.locator("#ipmAvisFin").inner_text(), pi.evaluate("!!(S.ipm&&S.ipm.fin)")],
+             ["Mineur : aucun départ avant sa remise effective à un représentant légal ou aux FSI.", True,
+              "Mineur : il ne peut pas être laissé sur les lieux. Représentant légal ou FSI.", False])
+    clic("#ipmIssue .chip", 2)
+    pi.evaluate("document.getElementById('age').value='43';rendre()")
+    clic("#ipmSig .chip", 0)
+    clic("#ipmSig .chip", 2)
+    clic("#ipmP1")
+    verifier("IPM, message passé : noté au journal avec son texte, la relance est préparée avec l'heure de la demande",
+             [pi.evaluate("S.journal.map(m=>m.l).join('|')"), pi.evaluate("S.journal[S.journal.length-1].t") == "CODIS 16 de VSAV 1 Cognac\n" + M1,
+              visible(pi, "#ipmM2Box"), pi.locator("#ipmM2").inner_text(), pi.locator("#ipmCompte").inner_text()],
+             ["IPM · demande des FSI · radio", True, True,
+              "CODIS 16 de VSAV 1 Cognac\nFSI non présentée à la suite de la demande initiale réalisée à 2215, VSAV en attente.",
+              "Demande passée à 2215. Relance dans 10 min."])
+    clic("#aHome")
+    verifier("Accueil : la carte IPM affiche l'heure de la demande et le temps restant",
+             [pi.locator(carte + " .ce").inner_text(), "alerte" in pi.get_attribute(carte, "class")], ["Demandé à 2215 · 10 min", False])
+    pi.clock.fast_forward(4 * 60 * 1000 + 20 * 1000)
+    verifier("Quatre minutes plus tard : le décompte avance sur la carte", pi.locator(carte + " .ce").inner_text(), "Demandé à 2215 · 6 min")
+    pi.clock.fast_forward(5 * 60 * 1000 + 45 * 1000)
+    verifier("Dix minutes après la demande : la carte passe en alerte « Relance à faire »",
+             [pi.locator(carte + " .ce").inner_text(), "alerte" in pi.get_attribute(carte, "class")], ["Relance à faire", True])
+    clic(carte)
+    verifier("Dix minutes après la demande : l'écran demande la relance, sur toute la largeur",
+             [pi.locator("#ipmCompte").inner_text(), pi.evaluate("document.querySelector('#ipmCompte .ipmav').getBoundingClientRect().width>300")],
+             ["Dix minutes écoulées depuis la demande de 2215 : sans FSI sur place, passez la relance.", True])
+    clic("#ipmP2")
+    verifier("Relance passée : notée au journal avec l'heure de la demande initiale, nouveau décompte",
+             [pi.evaluate("S.journal.map(m=>m.l).join('|')"), pi.evaluate("S.journal[S.journal.length-1].t"),
+              pi.locator("#ipmCompte").inner_text(), pi.locator("#ipmP2").inner_text().lower()],
+             ["IPM · demande des FSI · radio|IPM · relance · radio",
+              "CODIS 16 de VSAV 1 Cognac\nFSI non présentée à la suite de la demande initiale réalisée à 2215, VSAV en attente.",
+              "Relance passée à 2225. Nouvelle relance possible dans 10 min.", "relancé à 2225 · relancer encore"])
+    pi.clock.fast_forward(6 * 60 * 1000)
+    clic("#ipmFsi")
+    verifier("Arrivée des FSI : notée avec le délai depuis la demande, le décompte s'arrête",
+             [pi.locator("#ipmCompte").inner_text(), visible(pi, "#ipmFsi"), pi.evaluate("S.journal[S.journal.length-1].l+' : '+S.journal[S.journal.length-1].t")],
+             ["FSI sur place à 2231, 16 min 05 après la demande de 2215.", False, "IPM · FSI sur place : 16 min 05 après la demande de 2215"])
+    clic("#ipmIssue .chip", 0)
+    clic("#ipmFin")
+    verifier("Issue notée : la durée de l'intervention pour ivresse publique manifeste est gardée",
+             [pi.evaluate("S.journal[S.journal.length-1].l+' : '+S.journal[S.journal.length-1].t"), pi.locator("#ipmAvisFin").inner_text()],
+             ["IPM · issue : Prise en charge par les FSI. Demande des FSI à 2215, issue à 2231 : 16 min 05.", "Issue notée à 2231 : prise en charge par les FSI."])
+    clic("#aHome")
+    verifier("Accueil : carte IPM terminée ; les signes cochés sont dits dans l'annonce au SAMU ; les messages IPM se copient avec les autres",
+             [pi.locator(carte + " .ce").inner_text(), "Haleine fortement alcoolisée et démarche titubante" in pi.evaluate("bAnnonce()"),
+              pi.locator("#copJ").inner_text().lower()],
+             ["Terminé", True, "copier les 4 messages passés"])
+    pi.wait_for_timeout(50)
+    pi.reload()
+    pi.wait_for_selector("#ngrid button", state="attached")
+    verifier("Après rechargement : l'état de l'IPM et les cases cochées sont retrouvés",
+             [pi.locator(carte + " .ce").inner_text(), pi.evaluate("multi('ipmCond').length"), pi.evaluate("multi('ipmSig').join('+')"), pi.evaluate("one('ipmIssue')")],
+             ["Terminé", 3, "haleine fortement alcoolisée+démarche titubante", "prise en charge par les FSI"])
+    pi.evaluate("reinitialiser();rendre();majAccueil()")
+    verifier("Nouvelle intervention : l'IPM repart de zéro",
+             [pi.locator(carte + " .ce").inner_text(), pi.evaluate("S.ipm"), pi.evaluate("multi('ipmCond').length+multi('ipmSig').length"), pi.evaluate("one('ipmIssue')")],
+             ["Si besoin", None, 0, ""])
+    verifier("IPM : aucune erreur JavaScript", json.dumps(ei), "[]")
+    pi.close()
 
     # ── photo d'ordonnance : le programme interroge Claude lui-même (le service est simulé, aucun appel réel)
     import base64, struct, zlib, tempfile
