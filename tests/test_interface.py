@@ -613,7 +613,7 @@ with sync_playwright() as pw:
     amb = pd.input_value("#out")
     verifier("Report : le message d'ambiance routier se construit sans ressaisie ; collision et cinétique non dictées n'y figurent pas",
              [x in amb for x in ("Je demande : SMUR et VSR", "sur la commune de Châteaubernard",
-                                 "un accident de la circulation hors agglomération mettant en cause un véhicule léger dans une collision contre un poids lourd. La victime est incarcérée",
+                                 "un accident de la circulation hors agglomération mettant en cause un véhicule léger contre un poids lourd. La victime est incarcérée",
                                  "Bilan humain provisoire : 1 victime UA", "Sécurisation du site et sécurisation du véhicule réalisées",
                                  "Poursuivons reconnaissance", "Nous sommes en cours de prise en charge de la victime")]
              + ["cinétique" in amb, "frontale" in amb, "\n\n" in amb, pd.evaluate("raw('collision')+'|'+raw('cinetique')")],
@@ -628,7 +628,7 @@ with sync_playwright() as pw:
     pd.locator(".carte[data-e=ambiance]").click()
     amb2 = pd.input_value("#out")
     verifier("Deuxième dictée : collision et cinétique dictées sont dites, à la radio comme à l'écrit",
-             ["Accident à moyenne cinétique" in amb2, "dans une collision latérale contre un poids lourd" in amb2,
+             ["Je demande : SMUR et VSR, pour un accident à moyenne cinétique\n" in amb2, "dans une collision latérale contre un poids lourd" in amb2,
               "Collision non renseignée" in pd.locator("#wC").inner_text(),
               "un accident de la circulation à moyenne cinétique, hors agglomération, mettant en cause un véhicule léger dans une collision latérale contre un poids lourd"
               in pd.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()")],
@@ -1081,6 +1081,61 @@ with sync_playwright() as pw:
              ['"autres_victimes"' in pv.evaluate("dicConsigne(dicCases())"), "trois victimes dictées" in pv.evaluate("dicConsigne(dicCases())")], [True, True])
     verifier("Dictée à plusieurs victimes : aucune erreur JavaScript", json.dumps(ev), "[]")
     pv.close()
+
+    # ── dictée du 9 décembre, deuxième essai : engin dicté, deux victimes, message d'ambiance plus lisible, écran allumé
+    ctxg = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    pg = ctxg.new_page()
+    eg = []
+    pg.on("pageerror", lambda e: eg.append(str(e)))
+    pg.goto(V2)
+    pg.wait_for_selector("#ngrid button", state="attached")
+    lire_g = """(a=>{dicProp=dicLire(JSON.stringify(a.j),dicCases(),a.t);dicAfficher();
+      const l=[...document.querySelectorAll('#dicCtl .dci')].map(x=>x.querySelector('b').textContent+' = '+x.querySelector('span').childNodes[1].textContent);
+      const d=dicProp.doutes.slice();dicReporter();return {l,d};})"""
+    cas = {"engin": "VSAV2", "accident_route": True, "nature": "Accident de la route", "commune": "Cognac", "adresse_indiquee": True,
+           "vehicule": "un véhicule léger", "antagoniste": "un véhicule lourd", "cinetique": "forte", "categorie": "UR",
+           "autres_victimes": [{"categorie": "impliquée"}], "demande_codis": ["SMUR", "Chef de Groupe", "VPA"], "sur_les_lieux": ["forces de l'ordre"]}
+    rg = pg.evaluate(lire_g, {"j": {"cases": cas}, "t": "nous sommes le VSAV 2, deux victimes, une UR, l'autre impliquée"})
+    pg.locator(".carte[data-e=ambiance]").click()
+    verifier("Dictée : l'engin dicté (« VSAV2 ») est rangé et devient l'indicatif",
+             [[x for x in rg["l"] if x.startswith("Engin")], pg.evaluate("raw('engin')"), '"engin"' in pg.evaluate("dicConsigne(dicCases())")],
+             [["Engin = VSAV 2"], "VSAV 2", True])
+    verifier("Message d'ambiance routier : la cinétique suit la demande dans la même phrase, la collision non précisée ne fait plus de phrase bancale, "
+             "les deux victimes sont comptées, et aucune mention entre crochets ne traîne quand aucune action n'est cochée",
+             pg.input_value("#out"),
+             "CODIS 16 de VSAV 2 Cognac\nJe demande : SMUR, Chef de Groupe et VPA, pour un accident à forte cinétique\n"
+             "Opération de secours sur la commune de Cognac à l'adresse indiquée\n"
+             "Nous sommes confrontés à un accident de la circulation mettant en cause un véhicule léger contre un véhicule lourd\n"
+             "Bilan humain provisoire : 1 victime UR, 1 victime impliquée\nSur les lieux : forces de l'ordre")
+    verifier("Action manquante : dite par le contrôle orange, plus dans le message",
+             ["Aucune action dans le « je fais »." in pg.evaluate("[...document.querySelectorAll('#wC .w')].map(e=>e.textContent)"), "[" in pg.input_value("#out")], [True, False])
+    verifier("À l'écrit : même règle, pas de crochets",
+             pg.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()"),
+             "Opération de secours sur la commune de COGNAC.\nSecours routier pour un accident de la circulation à forte cinétique mettant en cause un véhicule léger contre un véhicule lourd.\n"
+             "Bilan provisoire : 1 victime UR, 1 victime impliquée.\nSur les lieux : forces de l'ordre.\nJe demande : SMUR, Chef de Groupe et VPA.")
+    pg.evaluate("S.renf.ROUTIER=[NO_NEED];renderRenf();rendre()")
+    verifier("Sans demande de renfort : la cinétique garde sa ligne après « Secours suffisants »",
+             pg.input_value("#out").split("\n")[1:3], ["Secours suffisants", "Accident à forte cinétique"])
+    pg.locator("#aHome").click()
+    pg.evaluate("reinitialiser();applyType('SAP',true);rendre()")
+    rg2 = pg.evaluate(lire_g, {"j": {"cases": {"sexe": "Homme", "age": 40, "nature": "Malaise", "categorie": "UR"}}, "t": "deux victimes, un homme de 40 ans UR et l'autre impliquée"})
+    verifier("Plusieurs victimes dictées mais une seule rangée : le tableau de contrôle le signale",
+             [x for x in rg2["d"] if x.startswith("Plusieurs")],
+             ["Plusieurs victimes semblent dictées, une seule est rangée : ajoutez les autres avec « + Ajouter une victime », dans l'ambiance."])
+    pg.locator(".carte[data-e=ambiance]").click()
+    verifier("Secours à personne sans action cochée : pas de crochets non plus, à la radio ni à l'écrit",
+             ["[action" in pg.input_value("#out"), "[action" in pg.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()"),
+              pg.evaluate("raw('engin')")], [False, False, "VSAV 2"])
+    pg.locator("#aHome").click()
+    pg.locator("#dicBtn").click()
+    pg.wait_for_function("!!veille")
+    etat_v = [pg.locator("#dicVeille").inner_text(), pg.evaluate("veille.type")]
+    pg.locator("#aHome").click()
+    pg.wait_for_function("!veille")
+    verifier("Écran de dictée : le programme demande au téléphone de rester allumé, et le libère dès qu'on quitte la dictée",
+             etat_v + [pg.evaluate("!!veille")], ["Écran maintenu allumé tant que vous êtes sur la dictée.", "screen", False])
+    verifier("Deuxième essai de dictée : aucune erreur JavaScript", json.dumps(eg), "[]")
+    pg.close()
 
     # ── bibliothèque des notes de service : fiche réflexe, date, note complète gardée sur le téléphone ; rappels en couleur
     def pdf_essai(pages=2):

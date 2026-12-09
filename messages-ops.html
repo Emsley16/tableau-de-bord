@@ -1146,6 +1146,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
   <div class="sec"><div class="sh">Ce que je constate</div><div class="bd">
     <span class="mini">Touchez le micro du clavier, puis parlez comme cela vous vient : la victime, ce qu'elle présente, les constantes, l'histoire, les antécédents. Ne dites pas son nom : le texte est envoyé à Claude pour être rangé.</span>
     <textarea id="dicTxt" placeholder="Je suis face à une femme de 74 ans qui présente une brûlure sur le dos de la main gauche. Tension 14/8, pouls à 97…"></textarea>
+    <span class="mini" id="dicVeille"></span>
     <button class="btn" id="dicGo" style="margin-top:10px">Ranger dans les cases</button>
     <div id="dicMsg"></div>
     <button class="btn2" id="dicDet" hidden>Copier le détail du dernier rangement</button>
@@ -1174,7 +1175,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.09f";
+const VERSION="2026.12.09g";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -2884,6 +2885,7 @@ function dicCases(){
   const plus=(k,l,g,d)=>({k,l,t:"multi",g,v:dicVals(g),d});
   return[
     {k:"accident_route",l:"Type d'intervention",t:"route",d:"true pour un accident de la route : accident de la circulation, collision entre véhicules, véhicule contre un piéton ou un obstacle. Sinon, omets cette case"},
+    {k:"engin",l:"Engin",t:"sel",id:"engin",v:[...$("#engin").options].map(o=>o.value),d:"l'engin du chef d'agrès, seulement s'il le dit : « nous sommes le VSAV 2 », « ici VSAV 2 »"},
     {k:"sexe",l:"Sexe",t:"sexe",v:["Homme","Femme"]},
     {k:"age",l:"Âge",t:"age",d:"nombre ; ajoute \"age_unite\":\"mois\" si l'âge est dit en mois"},
     {k:"sous_tutelle",l:"Sous tutelle",t:"bool",g:"tutelle",bv:"1",oui:"oui",d:"true si la personne est dite sous tutelle"},
@@ -3020,7 +3022,7 @@ function dicConsigne(C){
   "Questions de l'histoire. Elles dépendent du motif, donc de la nature retenue : n'utilise que les cases du motif qui correspond à la nature.\n\n"+hist.join("\n\n");
 }
 // Contrôle de la réponse : chaque valeur est vérifiée ; ce qui ne passe pas rejoint la liste « non rangé »
-function dicLire(rep,C){
+function dicLire(rep,C,dit){
   const m=String(rep||"").match(/\{[\s\S]*\}/);let j=null;
   try{j=m?JSON.parse(m[0]):null;}catch(e){j=null;}
   if(!j||typeof j!=="object")return null;
@@ -3058,7 +3060,8 @@ function dicLire(rep,C){
       const t=String(v).trim().replace(/[.\s]+$/,"").slice(0,220);if(!t)return;
       it.v=t;it.aff=t;
     }else if(c.t==="one"||c.t==="sexe"||c.t==="nature"||c.t==="sel"){
-      const x=canon(v,c.v);if(!x)return rejet(c,v,"valeur non prévue");
+      // « VSAV2 » ou « vsav n° 2 » valent « VSAV 2 »
+      const x=canon(c.k==="engin"?String(v).replace(/n[°o]\s*/i,"").replace(/([a-z])\s*(\d)/i,"$1 $2"):v,c.v);if(!x)return rejet(c,v,"valeur non prévue");
       it.v=x;it.aff=c.t==="one"?dicLib(c.g,x):x;
     }else if(c.t==="multi"){
       const bons=[];liste(v).forEach(y=>{const x=canon(y,c.v);if(x){if(!bons.includes(x))bons.push(x);}else rejet(c,y,"valeur non prévue");});
@@ -3118,6 +3121,8 @@ function dicLire(rep,C){
     if(cur&&cur!==neuf)it.deja=aff;
     items.push(it);
   });
+  if(dit&&!items.some(it=>it.c.t==="vics")&&/\b(deux|trois|quatre|cinq|six|[2-9])\s+(victimes|personnes|blessés|impliqués)|(deuxième|seconde|troisième|autre)\s+(victime|personne)|\bl'autre\b/i.test(dit))
+    doutes.push("Plusieurs victimes semblent dictées, une seule est rangée : ajoutez les autres avec « + Ajouter une victime », dans l'ambiance.");
   // questions de l'histoire : celles du motif que la nature retenue donnera
   const mv=dicMotifVise(cases),champs=dicChamps(mv,rt);
   Object.keys(cases).filter(k=>/^h_/.test(k)).forEach(k=>{
@@ -3166,7 +3171,7 @@ function dicPoser(it){
   if(c.t==="sexe"){$("#sexe").value=v;return true;}
   if(c.t==="age"){$("#age").value=String(v.n);$("#ageu").value=v.u;return true;}
   if(c.t==="nature"){const n=dicNats().find(x=>x.n===v);if(!n)return false;choisirNature(String(n.i));return true;}
-  if(c.t==="sel"){$("#"+c.id).value=v;return true;}
+  if(c.t==="sel"){const e=$("#"+c.id);e.value=v;if(c.id==="engin")e.dispatchEvent(new Event("change",{bubbles:true}));return true;}
   if(c.t==="one")return appui(c.g,v);
   if(c.t==="multi")return v.map(x=>appui(c.g,x)).some(Boolean);
   if(c.t==="delai"){
@@ -3234,7 +3239,7 @@ $("#dicGo").onclick=async()=>{
   try{
     const C=dicCases(),rep=await claudeDemande(cle,dicConsigne(C),[{type:"text",text:"Texte dicté :\n"+txt}]);
     S.dicDernier={t:txt,r:rep};majDicDet();
-    const P=dicLire(rep,C);
+    const P=dicLire(rep,C,txt);
     if(!P)throw new Error("réponse illisible");
     dicProp=P;dicAfficher();
     $("#dicCtlBox").scrollIntoView({block:"start"});
@@ -3629,12 +3634,12 @@ function buildRadioSAP(){
   const prov=S.msg==="cr"?"définitif":"provisoire";
   // Compte rendu : le devenir remplace l'action en cours ; intervention terminée, on le dit en dernier
   const fin=finRadioSAP(),clos=S.msg==="cr"&&one("finInter")==="fin";
-  const suite=fin?fin.concat(clos?[FIN_RADIO]:[]):clos?[FIN_RADIO]:[cap(f.join(", "))||"[action]"];
+  const suite=fin?fin.concat(clos?[FIN_RADIO]:[]):clos?[FIN_RADIO]:[cap(f.join(", "))||(essai?"[action]":"")];
   // La demande appartient au message d'ambiance ; le compte rendu dit qui était sur les lieux
   return[codisTete(),S.msg==="cr"?"":demandeRadio(),lieuRadio(),
     S.sapX.length?"Nous sommes confrontés à "+desc.replace(/[.\s]+$/,"")+"\nBilan humain "+prov+" : "+bilanSAPRadio()
                  :"Nous sommes confrontés à "+desc+" ; bilan humain "+prov+" : "+bilanSAPRadio(),
-    surLieuxTxt()].filter(Boolean).concat(suite).join("\n");
+    surLieuxTxt()].concat(suite).filter(Boolean).join("\n");
 }
 function buildRadioR(){
   let veh=lc(raw("vehicA"));if(!veh)veh="[véhicule mis en cause]";
@@ -3656,7 +3661,10 @@ function buildRadioR(){
   const prov=S.msg==="cr"?"définitif":"provisoire";
   // accidentTxt() : même formulation, avec le contexte et sa précision lorsqu'ils sont renseignés
   const amb=S.msg!=="cr",sit=situationTxt();
-  const L=[codisTete()].concat(amb?[demandeRadio()].concat(cinetiqueLigne()||[]):[],[lieuRadio(),
+  // la cinétique suit la demande dans la même phrase : « Je demande : SMUR et VPA, pour un accident à forte cinétique »
+  const dem=demandeRadio(),cinL=cinetiqueLigne();
+  const tete=!amb?[]:!essai&&cinL&&/^Je demande/.test(dem)?[dem+", pour un a"+cinL.slice(1)]:[dem].concat(cinL||[]);
+  const L=[codisTete()].concat(tete,[lieuRadio(),
     "Nous sommes confrontés à "+accidentTxt(amb)+(sit?". "+sit:"")]);
   if(acrRoutier())L.push(acrRoutier());
   if(ch)L.push(ch);
@@ -3743,7 +3751,7 @@ function actionsAmb(){
 }
 function buildAmbSAP(){
   return[lieuCodis(),
-    ["Secours à "+descSAP()+", "+(actionsAmb().join(", ")||"[action en cours]")+"."].concat(autresDecrites(true)).join(" "),
+    ["Secours à "+descSAP()+(actionsAmb().length?", "+actionsAmb().join(", "):essai?", [action en cours]":"")+"."].concat(autresDecrites(true)).join(" "),
     bilanEcritSAP(),surLieuxEcrit(),demandeLine()].filter(Boolean).join("\n");
 }
 
@@ -3903,7 +3911,7 @@ function accidentTxt(sansCin){
   // La cinétique n'est plus noyée dans la collision : à la radio elle a sa ligne après la demande (sansCin),
   // partout ailleurs elle suit immédiatement « accident de la circulation ».
   // Une collision ou une cinétique non renseignée n'est pas dite.
-  const colTxt=!col?(ant?"dans une collision contre "+ant:""):col.antag?"dans une collision "+col.v+(ant?" contre "+ant:""):col.t?col.t:col.v;
+  const colTxt=!col?(ant?(essai?"dans une collision contre ":"contre ")+ant:""):col.antag?"dans une collision "+col.v+(ant?" contre "+ant:""):col.t?col.t:col.v;
   const ctx=one("ctxlieu"),det=raw("ctxdet");
   const tete=sansCin||!cin?"":" à "+cin+" cinétique";
   return"un accident de la circulation"+tete+(ctx?(tete?", "+ctx+", ":" "+ctx+" "):" ")+"mettant en cause "+veh+(colTxt?" "+colTxt:"")+(det?", "+lc(det):"");
@@ -3952,7 +3960,7 @@ function actionsRLignes(){
   if(d.fait.length)L.push(cap(liste(d.fait))+" réalisée"+(d.fait.length>1?"s":""));
   if(d.reco)L.push("Poursuivons reconnaissance");
   if(d.enc.length)L.push("Nous sommes en cours de "+liste(d.enc));
-  return L.length?L:["[action]"];
+  return L.length?L:essai?["[action]"]:[];
 }
 function buildAmbR(){
   const d=actionsRDetail(),acts=d.enc;
@@ -3962,7 +3970,7 @@ function buildAmbR(){
     chargementTxt(),
     "Bilan provisoire : "+bilanRAmb()+".",
     surLieuxEcrit(),
-    [faits,d.reco?"Reconnaissance en cours.":"",acts.length?cap(liste(acts))+" en cours.":""].filter(Boolean).join(" ")||"[action en cours]",
+    [faits,d.reco?"Reconnaissance en cours.":"",acts.length?cap(liste(acts))+" en cours.":""].filter(Boolean).join(" ")||(essai?"[action en cours]":""),
     demandeLine()].filter(Boolean).join("\n");
 }
 function buildCrR(){
@@ -4666,7 +4674,7 @@ function ecranV2(n){
   $("#v-samu").classList.toggle("on",!!(e&&e.samu));
   $("#v-glo").classList.toggle("on",!!(e&&e.glo));
   $("#v-reglages").hidden=!(e&&e.reglages);
-  $("#v-dictee").hidden=!(e&&e.dictee);
+  $("#v-dictee").hidden=!(e&&e.dictee);ecranAllume(!!(e&&e.dictee));
   placerRL(n);majRL();
   $("#v-ipm").hidden=!(e&&e.ipm);if(e&&e.ipm)majIpm();
   $("#v-biblio").hidden=!(e&&e.biblio);if(e&&e.biblio)bibOuvrirEcran();
@@ -5020,6 +5028,29 @@ function majRappels(){
   if(w){w.querySelectorAll(".w.note").forEach(x=>x.remove());w.insertAdjacentHTML("beforeend",h);}
   if(n&&n.innerHTML!==h)n.innerHTML=h;
 }
+
+/* ÉCRAN ALLUMÉ PENDANT LA DICTÉE — la mise en veille du téléphone coupe la dictée vocale.
+   Le verrou n'est demandé que sur l'écran de dictée et rendu dès qu'on le quitte. */
+let veille=null;
+function majVeille(){
+  const e=$("#dicVeille");if(!e)return;
+  e.textContent=veille?"Écran maintenu allumé tant que vous êtes sur la dictée."
+    :!("wakeLock" in navigator)?"Ce téléphone ne permet pas au programme d'empêcher la mise en veille pendant la dictée.":"";
+}
+async function ecranAllume(oui){
+  try{
+    if(oui){
+      if(!veille&&("wakeLock" in navigator)&&document.visibilityState==="visible"){
+        const v=await navigator.wakeLock.request("screen");veille=v;
+        v.addEventListener("release",()=>{if(veille===v)veille=null;majVeille();});
+        if(ecranCourant!=="dictee"){veille=null;v.release();}
+      }
+    }else if(veille){const v=veille;veille=null;await v.release();}
+  }catch(e){veille=null;}
+  majVeille();
+}
+// au retour sur le programme, le verrou perdu est redemandé
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&ecranCourant==="dictee")ecranAllume(true);});
 
 /* TÊTE — quatre zones. Le choix écrit la région, commune à la douleur et à la lésion :
    « à la tête, en région pariétale gauche ». L'image n'est qu'un repère : elle ne se touche pas. */
