@@ -353,6 +353,10 @@ details.sub[open]>summary::before{content:"－ "}
 body.essai .carte.ipmc{display:none!important}
 #v-ipm{padding:14px 14px 90px}
 #v-ipm .phout{margin-top:10px}
+#ipmFil{display:flex;gap:5px;margin:0 0 12px}
+#ipmFil span{flex:1;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--border);font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+#ipmFil span.fait{color:var(--grn);border-color:var(--grn)}
+#ipmFil span.ici{background:var(--acc);border-color:var(--acc);color:var(--bg)}
 .ipmav{margin-top:10px;padding:10px 12px;border-radius:9px;border:1px solid var(--border);font-size:13.5px;line-height:1.5}
 .ipmav.ipm-ok{border-color:var(--grn);color:var(--grn)}.ipmav.ipm-rg{border-color:var(--red);color:var(--red);font-weight:600}
 .ipmav.ipm-am{border-color:var(--acc);color:var(--acc)}
@@ -397,7 +401,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
   <button class="carte" data-e="comp"><span class="cn">2</span><span class="ct"><b>Complément</b><em>Une demande en plus, après l'ambiance</em></span><span class="ce"></span></button>
   <button class="carte" data-e="samu"><span class="cn">3</span><span class="ct"><b>Bilan SAMU</b><em>L'annonce au médecin régulateur</em></span><span class="ce"></span></button>
   <button class="carte" data-e="cr"><span class="cn">4</span><span class="ct"><b>Compte rendu</b><em>Ce qui s'est passé, qui était là</em></span><span class="ce"></span></button>
-  <button class="carte ipmc" data-e="ipm"><span class="cn">IPM</span><span class="ct"><b>Ivresse publique manifeste</b><em>Demande des FSI après régulation, relance à 10 min</em></span><span class="ce"></span></button>
+  <button class="carte ipmc" data-e="ipm"><span class="cn">IPM</span><span class="ct"><b>Ivresse publique manifeste</b><em>Après le bilan SAMU : message au CODIS, relance à 10 min</em></span><span class="ce"></span></button>
   <button class="btn2" id="copJ" hidden></button>
   <div class="acc-outils"><button data-e="glo">Lexique</button><button data-e="reglages">Réglages et historique</button></div>
 </div>
@@ -982,7 +986,8 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 
 <div id="v-reglages" hidden></div>
 <div id="v-ipm" hidden>
-  <div class="sec"><div class="sh">Signes constatés</div><div class="bd">
+  <div id="ipmFil" aria-label="Étapes de la consigne"></div>
+  <div class="sec"><div class="sh">1 · Ce que je constate</div><div class="bd">
     <span class="mini">Consigne opérationnelle 2026-19. Une personne est suspectée d'ivresse publique manifeste lorsqu'elle présente, dans un lieu public ou accessible au public, un ou plusieurs de ces signes :</span>
     <div class="chips" id="ipmSig" data-multi style="margin-top:8px">
       <button class="chip" data-v="haleine fortement alcoolisée" aria-pressed="false">Haleine fortement alcoolisée</button>
@@ -992,28 +997,43 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
       <button class="chip" data-v="yeux vitreux" aria-pressed="false">Yeux vitreux</button></div>
     <span class="mini" style="display:block;margin-top:8px">Les signes cochés sont dits dans l'annonce au SAMU. Bilan complet à réaliser : rechercher une détresse vitale, une blessure.</span>
   </div></div>
-  <div class="sec"><div class="sh">Avant de demander les FSI</div><div class="bd">
-    <span class="mini">Aucun moyen ne quitte les lieux avant la décision du médecin régulateur. FSI : forces de sécurité intérieure — police nationale, police municipale, gendarmerie.</span>
-    <div class="chips" id="ipmCond" data-multi style="margin-top:8px">
-      <button class="chip" data-v="regul" aria-pressed="false">Régulation CRRA 15 faite</button>
-      <button class="chip" data-v="nontransport" aria-pressed="false">Le régulateur ne fait pas transporter</button>
-      <button class="chip" data-v="sanstiers" aria-pressed="false">Aucun tiers de confiance sur place</button></div>
+  <div class="sec"><div class="sh">2 · Le SAMU a régulé</div><div class="bd">
+    <div class="f"><span class="gl">Qu'a décidé le médecin régulateur ?</span>
+      <div class="chips" id="ipmReg" data-one>
+        <button class="chip" data-v="transport" aria-pressed="false">Transport</button>
+        <button class="chip" data-v="nontransport" aria-pressed="false">Pas de transport</button></div>
+      <span class="mini">Rien de coché : pas encore régulé.</span></div>
+    <button class="btn2" id="ipmVersSamu">Préparer le bilan pour le SAMU</button>
+  </div></div>
+  <div class="sec"><div class="sh">3 · Qui est sur place ?</div><div class="bd">
+    <span class="mini">À changer à tout moment : une arrivée pendant le bilan ou après le message au CODIS se note ici.</span>
+    <div class="f"><span class="gl" id="ipmTiersLbl">Un proche de confiance ?</span>
+      <div class="chips" id="ipmTiers" data-one>
+        <button class="chip" data-v="oui" aria-pressed="false">Oui, il est là</button>
+        <button class="chip" data-v="non" aria-pressed="false">Non, personne</button></div></div>
+    <div class="f"><span class="gl">Les FSI (police, gendarmerie) ?</span>
+      <div class="chips" id="ipmFsiQ" data-one>
+        <button class="chip" data-v="oui" aria-pressed="false">Oui, elles sont là</button>
+        <button class="chip" data-v="non" aria-pressed="false">Non, pas encore</button></div></div>
+  </div></div>
+  <div class="sec"><div class="sh" id="ipmQuoi">Maintenant</div><div class="bd">
     <div id="ipmAvis"></div>
+    <div id="ipmM1Box" hidden>
+      <span class="gl" style="display:block;margin-top:12px">Message au CODIS · demande des FSI et requalification</span>
+      <div class="seg" id="ipmSup" style="margin-top:8px"><button data-s="radio" aria-pressed="true">Radio</button><button data-s="ecrit" aria-pressed="false">Écrit · tablette</button></div>
+      <div class="phout" id="ipmM1"></div>
+      <button class="btn2" id="ipmC1">Copier</button>
+      <button class="btn" id="ipmP1">Passé au CODIS</button>
+    </div>
+    <div id="ipmM2Box" hidden>
+      <div id="ipmCompte"></div>
+      <span class="gl" style="display:block;margin-top:12px">Relance au CODIS</span>
+      <div class="phout" id="ipmM2"></div>
+      <button class="btn2" id="ipmC2">Copier</button>
+      <button class="btn" id="ipmP2">Relance passée au CODIS</button>
+    </div>
   </div></div>
-  <div class="sec" id="ipmM1Box" hidden><div class="sh">Message 1 · demande des FSI et requalification</div><div class="bd">
-    <div class="seg" id="ipmSup"><button data-s="radio" aria-pressed="true">Radio</button><button data-s="ecrit" aria-pressed="false">Écrit · tablette</button></div>
-    <div class="phout" id="ipmM1"></div>
-    <button class="btn2" id="ipmC1">Copier</button>
-    <button class="btn" id="ipmP1">Message passé</button>
-  </div></div>
-  <div class="sec" id="ipmM2Box" hidden><div class="sh">Message 2 · relance à dix minutes</div><div class="bd">
-    <div id="ipmCompte"></div>
-    <div class="phout" id="ipmM2"></div>
-    <button class="btn2" id="ipmC2">Copier</button>
-    <button class="btn" id="ipmP2">Relance passée</button>
-    <button class="btn2" id="ipmFsi">Les FSI sont arrivées</button>
-  </div></div>
-  <div class="sec"><div class="sh">Issue</div><div class="bd">
+  <div class="sec"><div class="sh">5 · Issue</div><div class="bd">
     <span class="mini">Décision du médecin régulateur, ou décision commune du chef de colonne et des FSI.</span>
     <div class="chips" id="ipmIssue" data-one style="margin-top:8px">
       <button class="chip" data-v="prise en charge par les FSI" aria-pressed="false">Prise en charge par les FSI</button>
@@ -1058,7 +1078,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.09a";
+const VERSION="2026.12.09b";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -2492,78 +2512,105 @@ function ipmMessage1(){
 function ipmMessage2(){
   return ipmTete()+"FSI non présentée à la suite de la demande initiale réalisée à "+(S.ipm&&S.ipm.t1?ipmGH(S.ipm.t1):"[GH de la demande]")+", VSAV en attente.";
 }
+// Où en est-on : la réponse aux trois questions décide de ce qu'il y a à faire
+function ipmSituation(){
+  const I=S.ipm||{},reg=one("ipmReg"),tiers=one("ipmTiers"),fsi=one("ipmFsiQ");
+  if(I.fin)return"fin";
+  if(!reg)return"regulation";
+  if(reg==="transport")return"transport";
+  if(tiers==="oui")return"proche";
+  if(fsi==="oui")return"fsi";
+  if(tiers!=="non")return"question";
+  return I.t1?"attente":"message";
+}
 // État affiché sur la carte de l'accueil
 function ipmEtat(){
   const I=S.ipm;
-  if(!I||!I.t1)return{txt:"Si besoin",alerte:false};
-  const gh=ipmGH(I.t1);
-  if(I.fin)return{txt:"Terminé",alerte:false};
-  if(I.fsi)return{txt:"FSI sur place",alerte:false};
+  if(!I||!I.t1)return{txt:I&&I.fin?"Terminé":"Si besoin",alerte:false};
+  const gh=ipmGH(I.t1),sit=ipmSituation();
+  if(sit==="fin")return{txt:"Terminé",alerte:false};
+  if(sit==="fsi")return{txt:"FSI sur place",alerte:false};
+  if(sit==="proche")return{txt:"Proche sur place",alerte:false};
+  if(sit!=="attente")return{txt:"Demandé à "+gh,alerte:false};
   const reste=IPM_DELAI-(Date.now()-(I.t2||I.t1))/1000;
   if(reste>0)return{txt:(I.t2?"Relancé":"Demandé à "+gh)+" · "+Math.ceil(reste/60)+" min",alerte:false};
   return{txt:I.t2?"Toujours sans FSI":"Relance à faire",alerte:true};
 }
 function ipmAvis(el,cls,txt){el.insertAdjacentHTML("beforeend",'<div class="ipmav '+cls+'">'+txt+'</div>');}
+// Une arrivée ou un départ noté dans « Où en est-on ? » après la demande est gardé avec son heure
+function ipmReponses(){
+  const I=S.ipm;
+  if(I&&I.t1&&!I.fin){
+    const depuis=()=>ipmMin((Date.now()-I.t1)/1000)+" après la demande de "+ipmGH(I.t1);
+    if(one("ipmFsiQ")==="oui"&&!I.fsi){I.fsi=Date.now();noter("IPM · FSI sur place",depuis());}
+    else if(one("ipmFsiQ")!=="oui"&&I.fsi)I.fsi=null;
+    if(one("ipmTiers")==="oui"&&!I.tiers){I.tiers=Date.now();noter("IPM · proche sur place",depuis());}
+    else if(one("ipmTiers")!=="oui"&&I.tiers)I.tiers=null;
+    sauver();
+  }
+  majIpm();majAccueil();
+}
 function majIpm(){
-  const I=S.ipm||{},c=multi("ipmCond"),A=$("#ipmAvis"),mineur=ipmMineur();
+  const I=S.ipm||{},A=$("#ipmAvis"),mineur=ipmMineur(),sit=ipmSituation(),proche=mineur?"un représentant légal":"un proche de confiance";
+  $("#ipmTiersLbl").textContent=mineur?"Un représentant légal ?":"Un proche de confiance ?";
   A.innerHTML="";
   if(mineur)ipmAvis(A,"ipm-rg","Mineur : aucun départ avant sa remise effective à un représentant légal ou aux FSI.");
-  if(!raw("sexe")||!raw("age"))ipmAvis(A,"ipm-am","Sexe et âge de la personne à renseigner dans l'ambiance ou par la dictée.");
-  const pret=c.includes("regul")&&c.includes("nontransport")&&c.includes("sanstiers");
-  if(pret)ipmAvis(A,"ipm-ok","Les trois conditions de la consigne sont réunies : le message peut être passé.");
-  else{
-    if(!c.includes("regul"))ipmAvis(A,"","Régulation CRRA 15 d'abord : le message ne se passe qu'après la décision du médecin régulateur.");
-    if(!c.includes("nontransport"))ipmAvis(A,"","Si le régulateur fait transporter : pas de demande de FSI, compte rendu habituel.");
-    if(!c.includes("sanstiers"))ipmAvis(A,"","Si un tiers de confiance proche et identifié prend la personne en charge : pas de demande de FSI.");
+  const demande=I.t1?" Les FSI ont été demandées à "+ipmGH(I.t1)+" : pensez à prévenir le CODIS qu'elles ne sont plus nécessaires.":"";
+  if(sit==="regulation")ipmAvis(A,"",(S.passe&&S.passe.samu?"Bilan passé au SAMU : notez la décision du médecin régulateur à l'étape 2.":"D'abord le SAMU : bilan complet, puis régulation CRRA 15 avec la carte « Bilan SAMU ». Notez ensuite la décision du médecin régulateur à l'étape 2.")+
+    " Aucun moyen ne quitte les lieux avant cette décision.");
+  else if(sit==="transport")ipmAvis(A,"ipm-ok","Transport décidé par le régulateur : pas de demande de FSI, compte rendu habituel."+demande);
+  else if(sit==="proche")ipmAvis(A,"ipm-ok",cap(proche)+" est sur place : la personne peut lui être confiée, pas de demande de FSI."+demande+" Notez l'issue ci-dessous.");
+  else if(sit==="fsi")ipmAvis(A,"ipm-ok",(I.fsi?"FSI sur place à "+ipmGH(I.fsi)+", "+ipmMin((I.fsi-I.t1)/1000)+" après la demande de "+ipmGH(I.t1)+".":"FSI déjà sur place : pas de demande à passer.")+" Notez l'issue ci-dessous.");
+  else if(sit==="question")ipmAvis(A,"ipm-am","Pas de transport : "+proche+" est-il sur place ? Répondez à l'étape 3.");
+  else if(sit==="message"){
+    if(!raw("sexe")||!raw("age"))ipmAvis(A,"ipm-am","Sexe et âge de la personne à renseigner dans l'ambiance ou par la dictée.");
+    ipmAvis(A,"","Le SAMU ne fait pas transporter et personne ne peut la prendre en charge : c'est au CODIS qu'il faut maintenant passer ce message.");
   }
+  else if(sit==="fin")ipmAvis(A,"ipm-ok","Terminé. Issue notée à "+ipmGH(I.fin)+" : "+esc(I.issue)+".");
+  // fil des étapes : où l'on en est, et à qui l'on parle
+  // le fil porte les mêmes numéros que les rubriques de l'écran
+  const rangs={regulation:2,question:3,message:4,attente:4,transport:5,proche:5,fsi:5,fin:6},ici=rangs[sit];
+  $("#ipmFil").innerHTML=["Signes","SAMU","Sur place","CODIS","Issue"].map((x,i)=>'<span class="'+(i+1<ici?"fait":i+1===ici?"ici":"")+'">'+(i+1)+" "+x+'</span>').join("");
+  $("#ipmQuoi").textContent=sit==="message"?"4 · Maintenant : message au CODIS":sit==="attente"?"4 · Maintenant : attente des FSI":sit==="regulation"?"4 · Maintenant : le SAMU d'abord":"4 · Maintenant";
+  $("#ipmVersSamu").hidden=!!(S.passe&&S.passe.samu)||sit!=="regulation";
   $$("#ipmSup button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===S.sup)));
-  $("#ipmM1Box").hidden=!pret&&!I.t1;
+  $("#ipmM1Box").hidden=sit!=="message";
   $("#ipmM1").textContent=ipmMessage1();
-  $("#ipmP1").textContent=I.t1?"Passé à "+ipmGH(I.t1)+" · le repasser":"Message passé";
-  $("#ipmM2Box").hidden=!I.t1;
+  $("#ipmM2Box").hidden=sit!=="attente";
   $("#ipmM2").textContent=ipmMessage2();
-  $("#ipmP2").textContent=I.t2?"Relancé à "+ipmGH(I.t2)+" · relancer encore":"Relance passée";
-  $("#ipmFsi").hidden=!!I.fsi;
+  $("#ipmP2").textContent=I.t2?"Relancé à "+ipmGH(I.t2)+" · relancer encore":"Relance passée au CODIS";
   const F=$("#ipmAvisFin");F.innerHTML="";
   if(mineur&&one("ipmIssue")==="laissée sur les lieux sur décision du chef de colonne")
     ipmAvis(F,"ipm-rg","Mineur : il ne peut pas être laissé sur les lieux. Représentant légal ou FSI.");
-  if(I.fin)ipmAvis(F,"ipm-ok","Issue notée à "+ipmGH(I.fin)+" : "+esc(I.issue)+".");
   ipmTic();
 }
 // Décompte : appelé chaque seconde tant qu'une demande est en attente
 function ipmTic(){
   const I=S.ipm,el=$("#ipmCompte");if(!I||!I.t1||!el)return;
   const gh=ipmGH(I.t1);let cls="",txt;
-  if(I.fsi){cls="ipm-ok";txt="FSI sur place à "+ipmGH(I.fsi)+", "+ipmMin((I.fsi-I.t1)/1000)+" après la demande de "+gh+".";}
-  else{
-    const reste=IPM_DELAI-(Date.now()-(I.t2||I.t1))/1000;
-    if(reste>0)txt=(I.t2?"Relance passée à "+ipmGH(I.t2)+". Nouvelle relance possible dans ":"Demande passée à "+gh+". Relance dans ")+ipmMin(Math.ceil(reste))+".";
-    else{cls="ipm-rg";txt="Dix minutes écoulées depuis "+(I.t2?"la relance de "+ipmGH(I.t2):"la demande de "+gh)+" : sans FSI sur place, passez la relance.";}
-  }
+  const reste=IPM_DELAI-(Date.now()-(I.t2||I.t1))/1000;
+  if(reste>0)txt=(I.t2?"Relance passée à "+ipmGH(I.t2)+". Nouvelle relance possible dans ":"Demande passée à "+gh+". Relance dans ")+ipmMin(Math.ceil(reste))+
+    ". Si les FSI ou un proche arrivent, notez-le à l'étape 3.";
+  else{cls="ipm-rg";txt="Dix minutes écoulées depuis "+(I.t2?"la relance de "+ipmGH(I.t2):"la demande de "+gh)+" : sans FSI sur place, passez la relance au CODIS.";}
   const h='<div class="ipmav '+cls+'">'+txt+'</div>';
   if(el.innerHTML!==h)el.innerHTML=h;
   const carte=$('.carte[data-e="ipm"]');
   if(carte){const e=ipmEtat(),ce=carte.querySelector(".ce");if(ce.textContent!==e.txt)ce.textContent=e.txt;carte.classList.toggle("alerte",e.alerte);}
 }
-$("#v-ipm").addEventListener("click",e=>{if(e.target.closest(".chip"))setTimeout(majIpm,0);});
+$("#v-ipm").addEventListener("click",e=>{if(e.target.closest(".chip"))setTimeout(ipmReponses,0);});
 $("#ipmSup").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;applySup(b.dataset.s);rendre();sauver();majIpm();});
+$("#ipmVersSamu").onclick=()=>ecranV2("samu");
 $("#ipmC1").onclick=()=>copier(ipmMessage1(),"Message copié");
 $("#ipmC2").onclick=()=>copier(ipmMessage2(),"Relance copiée");
 $("#ipmP1").onclick=()=>{
-  S.ipm=Object.assign(S.ipm||{},{t1:Date.now(),t2:null,fsi:null,fin:null});
-  noter("IPM · demande des FSI · "+supTxt(),ipmMessage1());
+  S.ipm=Object.assign(S.ipm||{},{t1:Date.now(),t2:null,fsi:null,tiers:null,fin:null});
+  noter("IPM · demande des FSI au CODIS · "+supTxt(),ipmMessage1());
   sauver();majIpm();majAccueil();toast("Demande notée à "+ipmGH(S.ipm.t1)+" : relance dans dix minutes");
 };
 $("#ipmP2").onclick=()=>{
   if(!S.ipm||!S.ipm.t1)return;
-  noter("IPM · relance · "+supTxt(),ipmMessage2());
+  noter("IPM · relance au CODIS · "+supTxt(),ipmMessage2());
   S.ipm.t2=Date.now();sauver();majIpm();majAccueil();toast("Relance notée à "+ipmGH(S.ipm.t2));
-};
-$("#ipmFsi").onclick=()=>{
-  if(!S.ipm||!S.ipm.t1)return;
-  S.ipm.fsi=Date.now();
-  noter("IPM · FSI sur place",ipmMin((S.ipm.fsi-S.ipm.t1)/1000)+" après la demande de "+ipmGH(S.ipm.t1));
-  sauver();majIpm();majAccueil();toast("Arrivée des FSI notée");
 };
 $("#ipmFin").onclick=()=>{
   const v=one("ipmIssue");
