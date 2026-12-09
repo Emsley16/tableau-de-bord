@@ -1059,7 +1059,7 @@ with sync_playwright() as pw:
              [["Catégorie de la victime = UR · urgence relative", "Autres victimes = deuxième victime : impliquée ; troisième victime : femme, 60 ans, UR"],
               ['Autres victimes : {"sexe":"homme"} — catégorie non dictée (impliquée, UR, UA, décédée)'],
               ["ROUTIER", 2, "//IMP féminin/60/UR"]])
-    verifier("Message d'ambiance : les trois victimes sont au bilan humain", "Bilan humain provisoire : 2 victimes UR, 1 victime impliquée" in pv.input_value("#out"), True)
+    verifier("Message d'ambiance : les trois victimes sont au bilan humain", "Bilan humain provisoire : 3 victimes, soit 2 UR et 1 impliquée" in pv.input_value("#out"), True)
     verifier("Une victime dictée sans son sexe n'est pas affichée « Masculin »",
              pv.evaluate("[...document.querySelectorAll('#xv select[data-xk=sexe]')].map(e=>e.options[e.selectedIndex].text)"), ["Sexe", "Féminin"])
     pv.locator("#aHome").click()
@@ -1070,7 +1070,7 @@ with sync_playwright() as pw:
     pv.evaluate(dictee_v, {"cases": {"autres_victimes": [{"categorie": "UA", "sexe": "Homme"}]}})
     pv.locator(".carte[data-e=ambiance]").click()
     verifier("Troisième dictée, une victime de plus : elle s'ajoute", [pv.evaluate("S.rX.length"),
-             "Bilan humain provisoire : 1 victime UA, 2 victimes UR, 1 victime impliquée" in pv.input_value("#out")], [3, True])
+             "Bilan humain provisoire : 4 victimes, soit 1 UA, 2 UR et 1 impliquée" in pv.input_value("#out")], [3, True])
     pv.locator("#aHome").click()
     pv.evaluate("reinitialiser();applyType('SAP',true);rendre()")
     pv.evaluate(dictee_v, {"cases": {"sexe": "Homme", "age": 50, "nature": "Malaise", "categorie": "UR",
@@ -1106,13 +1106,13 @@ with sync_playwright() as pw:
              "CODIS 16 de VSAV 2 Cognac\nJe demande : SMUR, Chef de Groupe et VPA, pour un accident à forte cinétique\n"
              "Opération de secours sur la commune de Cognac à l'adresse indiquée\n"
              "Nous sommes confrontés à un accident de la circulation mettant en cause un véhicule léger contre un véhicule lourd\n"
-             "Bilan humain provisoire : 1 victime UR, 1 victime impliquée\nSur les lieux : forces de l'ordre")
+             "Bilan humain provisoire : 2 victimes, soit 1 UR et 1 impliquée\nSur les lieux : forces de l'ordre")
     verifier("Action manquante : dite par le contrôle orange, plus dans le message",
              ["Aucune action dans le « je fais »." in pg.evaluate("[...document.querySelectorAll('#wC .w')].map(e=>e.textContent)"), "[" in pg.input_value("#out")], [True, False])
     verifier("À l'écrit : même règle, pas de crochets",
              pg.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()"),
              "Opération de secours sur la commune de COGNAC.\nSecours routier pour un accident de la circulation à forte cinétique mettant en cause un véhicule léger contre un véhicule lourd.\n"
-             "Bilan provisoire : 1 victime UR, 1 victime impliquée.\nSur les lieux : forces de l'ordre.\nJe demande : SMUR, Chef de Groupe et VPA.")
+             "Bilan provisoire : 2 victimes, soit 1 UR et 1 impliquée.\nSur les lieux : forces de l'ordre.\nJe demande : SMUR, Chef de Groupe et VPA.")
     pg.evaluate("S.renf.ROUTIER=[NO_NEED];renderRenf();rendre()")
     verifier("Sans demande de renfort : la cinétique garde sa ligne après « Secours suffisants »",
              pg.input_value("#out").split("\n")[1:3], ["Secours suffisants", "Accident à forte cinétique"])
@@ -1136,6 +1136,109 @@ with sync_playwright() as pw:
              etat_v + [pg.evaluate("!!veille")], ["Écran maintenu allumé tant que vous êtes sur la dictée.", "screen", False])
     verifier("Deuxième essai de dictée : aucune erreur JavaScript", json.dumps(eg), "[]")
     pg.close()
+
+    # ── ambiance à plusieurs victimes : elle reste courte ; chef de groupe « pour action » dicté
+    ctxh = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    ph = ctxh.new_page()
+    eh = []
+    ph.on("pageerror", lambda e: eh.append(str(e)))
+    ph.goto(V2)
+    ph.wait_for_selector("#ngrid button", state="attached")
+    lire_h = """(j=>{dicProp=dicLire(JSON.stringify(j),dicCases(),"");dicAfficher();
+      const l=[...document.querySelectorAll('#dicCtl .dci')].map(x=>x.querySelector('b').textContent+' = '+x.querySelector('span').childNodes[1].textContent);
+      const n=dicProp.non.slice();dicReporter();return {l,n};})"""
+    deux = {"engin": "VSAV 2", "sexe": "Homme", "age": 30, "nature": "Traumatisme", "categorie": "UR", "commune": "Cognac", "adresse_indiquee": True,
+            "constat": "une plaie temporale gauche d'environ 4 cm et une plaie de l'arcade droite d'environ 2 cm",
+            "autres_victimes": [{"categorie": "UR", "sexe": "Homme", "age": 25, "constat": "une coupure à l'abdomen d'environ 5 cm"}],
+            "demande_codis": ["Forces de l'ordre", "Chef de Groupe pour action", "VSAV supplémentaire"], "actions": ["en cours de bilan"]}
+    rh = ph.evaluate(lire_h, {"cases": deux})
+    verifier("Dictée : « chef de groupe pour action » dicté d'un bloc est rangé en deux cases, la demande et son mode",
+             [[x for x in rh["l"] if x.startswith(("Demande", "Chef"))], rh["n"], ph.evaluate("one('cdgMode')"), '"chef_de_groupe"' in ph.evaluate("dicConsigne(dicCases())")],
+             [["Demande au CODIS = Forces de l'ordre (FSI), Chef de Groupe, VSAV supplémentaire", "Chef de groupe demandé = Chef de groupe : pour action"], [], "action", True])
+    ph.locator(".carte[data-e=ambiance]").click()
+    verifier("Ambiance radio à deux victimes : la nature, une ligne par victime (sexe, âge, catégorie), le bilan humain, l'action ; les lésions bénignes ne sont pas décrites",
+             ph.input_value("#out"),
+             "CODIS 16 de VSAV 2 Cognac\nJe demande : Forces de l'ordre, Chef de Groupe pour action et VSAV supplémentaire\n"
+             "Opération de secours sur la commune de Cognac à l'adresse indiquée\nNous sommes confrontés à un traumatisme\n"
+             "Première victime : homme de 30 ans, UR\nDeuxième victime : homme de 25 ans, UR\n"
+             "Bilan humain provisoire : 2 victimes UR\nEn cours de bilan")
+    verifier("Ambiance écrite à deux victimes : même concision",
+             ph.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()"),
+             "Opération de secours sur la commune de COGNAC.\nSecours à 2 victimes pour un traumatisme, bilan et régulation en cours.\n"
+             "Première victime : homme de 30 ans, UR. Deuxième victime : homme de 25 ans, UR.\n"
+             "Bilan humain provisoire : 2 victimes UR.\nJe demande : Forces de l'ordre, Chef de Groupe pour action et VSAV supplémentaire.")
+    ph.locator("#aHome").click()
+    ph.locator(".carte[data-e=cr]").click()
+    verifier("Compte rendu : chaque victime reste décrite, comme avant",
+             ["La première victime est un homme UR de 30 ans, présentant une plaie temporale gauche" in ph.input_value("#out"),
+              "La deuxième victime est un homme UR de 25 ans, présentant une coupure à l'abdomen" in ph.input_value("#out"),
+              "Bilan humain définitif : 2 victimes UR" in ph.input_value("#out")], [True, True, True])
+    ph.locator("#aHome").click()
+    ph.evaluate("S.natLibre=false;document.querySelectorAll('#titrec .chip').forEach(c=>c.setAttribute('aria-pressed','false'));S.sapX.push({nb:2,qualif:'',gravite:'IMP'});renderXV();rendre()")
+    ph.locator(".carte[data-e=ambiance]").click()
+    verifier("Plusieurs victimes sans nature choisie : leur nombre, puis le bilan humain",
+             [x for x in ph.input_value("#out").split("\n") if x.startswith(("Nous", "Bilan"))],
+             ["Nous sommes confrontés à 4 victimes", "Bilan humain provisoire : 4 victimes, soit 2 UR et 2 impliquées"])
+    ph.evaluate("S.sapX=[];renderXV();rendre()")
+    verifier("Une seule victime : l'ambiance la décrit toujours (sexe, âge, ce qu'elle présente)",
+             "chez un homme de 30 ans" in ph.input_value("#out") and "plaie temporale gauche" in ph.input_value("#out"), True)
+    ph.locator("#aHome").click()
+    rh2 = ph.evaluate(lire_h, {"cases": {"demande_codis": ["Chef de Groupe"], "chef_de_groupe": "pour info"}})
+    verifier("Dictée : « pour info » vaut « pour information », et remplace le mode déjà choisi",
+             [[x for x in rh2["l"] if x.startswith("Chef")], ph.evaluate("one('cdgMode')")], [["Chef de groupe demandé = Chef de groupe : pour information"], "information"])
+    # éléments de gravité : l'opérateur du CODIS doit comprendre ce qui est grave, sans que le message redevienne long
+    base_g = {"sexe": "Homme", "age": 30, "nature": "Traumatisme", "nature_precision": "par agression", "categorie": "UR", "commune": "Cognac",
+              "adresse_indiquee": True, "constat": "une plaie temporale gauche d'environ 4 cm"}
+    def ambiance_g(extra):
+        ph.evaluate("reinitialiser();applyType('SAP',true);rendre();ecranV2('accueil')")
+        c = dict(base_g)
+        c.update(extra)
+        ph.evaluate(lire_h, {"cases": c})
+        ph.locator(".carte[data-e=ambiance]").click()
+        return [x for x in ph.input_value("#out").split("\n") if "victime" in x or x.startswith("Nous")]
+    orange_g = "[...document.querySelectorAll('#wC .w.am')].map(e=>e.textContent).filter(t=>/SMUR demandé/.test(t)).length"
+    AG = "Nous sommes confrontés à un traumatisme par agression"
+    verifier("Deux victimes UR, rien de grave : la circonstance reste dans la nature, chaque victime a son sexe, son âge et sa catégorie, aucune lésion n'est citée",
+             ambiance_g({"autres_victimes": [{"categorie": "UR", "sexe": "Homme", "age": 25, "constat": "une coupure à l'abdomen d'environ 5 cm"}], "demande_codis": ["Forces de l'ordre"]}),
+             [AG, "Première victime : homme de 30 ans, UR", "Deuxième victime : homme de 25 ans, UR", "Bilan humain provisoire : 2 victimes UR"])
+    verifier("« Plaie grave » dictée : elle est dite sur la ligne de sa victime, et seulement elle",
+             ambiance_g({"autres_victimes": [{"categorie": "UR", "sexe": "Femme", "age": 40, "constat": "une plaie grave de l'abdomen"}], "demande_codis": ["SMUR"]}) + [ph.evaluate(orange_g)],
+             [AG, "Première victime : homme de 30 ans, UR", "Deuxième victime : femme de 40 ans, UR, une plaie grave de l'abdomen", "Bilan humain provisoire : 2 victimes UR", 0])
+    verifier("Victime classée UA sans autre élément : ce qu'elle présente explique sa gravité ; le bilan humain donne le total puis la répartition",
+             ambiance_g({"autres_victimes": [{"categorie": "UA", "constat": "une plaie de l'abdomen"}]})[2:],
+             ["Deuxième victime : UA, une plaie de l'abdomen", "Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR"])
+    verifier("SMUR demandé pour des plaies non qualifiées de graves : elles ne sont pas citées, une ligne orange le signale sans rien bloquer",
+             [ambiance_g({"autres_victimes": [{"categorie": "UR", "constat": "une coupure à l'abdomen"}], "demande_codis": ["SMUR"]})[1:3], ph.evaluate(orange_g), ph.locator("#wGrav").inner_text()],
+             [["Première victime : homme de 30 ans, UR", "Deuxième victime : UR"], 1,
+              "SMUR demandé sans élément de gravité dans le message. Cochez l'état d'une victime ou notez ce qu'elle présente."])
+    verifier("Victime UA inconsciente : la gravité passe avant les lésions, sa plaie n'est pas citée ; accord au masculin",
+             ambiance_g({"etat": ["victime inconsciente", "avec hémorragie active"], "categorie": "UA", "douleur": 8,
+                         "autres_victimes": [{"categorie": "IMP", "sexe": "Femme", "age": 8}, {"categorie": "DCD", "sexe": "Homme", "age": 70}], "demande_codis": ["SMUR"]}) + [ph.evaluate(orange_g)],
+             [AG, "Première victime : homme de 30 ans, UA, inconscient, hémorragie active, douleur cotée 8 sur 10", "Deuxième victime : fille de 8 ans, impliquée",
+              "Troisième victime : homme de 70 ans, décédé", "Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée", 0])
+    verifier("Douleur : dite à partir de 7, pas à 6",
+             [ambiance_g({"douleur": 7, "autres_victimes": [{"categorie": "UR"}]})[1], ambiance_g({"douleur": 6, "autres_victimes": [{"categorie": "UR"}]})[1]],
+             ["Première victime : homme de 30 ans, UR, douleur cotée 7 sur 10", "Première victime : homme de 30 ans, UR"])
+    verifier("Arrêt cardiaque : dit sur la ligne de la victime, alors qu'il ne figure pas au bilan humain",
+             ambiance_g({"etat": ["en ACR"], "categorie": "UA", "constat": "", "sexe": "Femme", "autres_victimes": [{"categorie": "UR"}]})[1:],
+             ["Première victime : femme de 30 ans, UA, en ACR", "Deuxième victime : UR", "Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR"])
+    verifier("Victime UA d'un SMUR demandé : pas de ligne orange, la catégorie suffit à expliquer la demande",
+             [ambiance_g({"constat": "", "categorie": "UA", "autres_victimes": [{"categorie": "UR"}], "demande_codis": ["SMUR"]})[1], ph.evaluate(orange_g)],
+             ["Première victime : homme de 30 ans, UA", 0])
+    ambiance_g({"autres_victimes": [{"categorie": "UA", "sexe": "Homme", "age": 25, "constat": "une plaie de l'abdomen"}], "demande_codis": ["SMUR"]})
+    verifier("À l'écrit : les victimes suivent le secours, avant le bilan humain ; la demande et le reste du message ne changent pas",
+             ph.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()"),
+             "Opération de secours sur la commune de COGNAC.\nSecours à 2 victimes pour un traumatisme par agression.\n"
+             "Première victime : homme de 30 ans, UR. Deuxième victime : homme de 25 ans, UA, une plaie de l'abdomen.\n"
+             "Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR.\nJe demande : SMUR.")
+    ph.locator("#aHome").click()
+    ph.locator(".carte[data-e=cr]").click()
+    verifier("Compte rendu : le bilan humain y donne aussi le total puis la répartition",
+             "Bilan humain définitif : 2 victimes, soit 1 UA et 1 UR" in ph.input_value("#out"), True)
+    verifier("Consigne de la dictée : la circonstance (agression, rixe) et les mots de gravité y figurent",
+             ["par agression" in ph.evaluate("dicConsigne(dicCases())"), "mots de gravité" in ph.evaluate("dicConsigne(dicCases())")], [True, True])
+    verifier("Ambiance courte et chef de groupe dicté : aucune erreur JavaScript", json.dumps(eh), "[]")
+    ph.close()
 
     # ── bibliothèque des notes de service : fiche réflexe, date, note complète gardée sur le téléphone ; rappels en couleur
     def pdf_essai(pages=2):
