@@ -1196,7 +1196,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.11a";
+const VERSION="2026.12.11b";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -4897,61 +4897,110 @@ const NOTES=[
    "Après ce message, le CODIS demande les FSI, informe le maire ou son représentant et requalifie l'intervention."]},
  {id:"mineur",t:"Mineur ou personne sous tutelle",mots:"enfant adolescent parents tuteur représentants légaux école établissement scolaire accompagnant sap 05",
   docs:[{k:"sap05",l:"Consigne opérationnelle CO SAP 05",d:"2018-04",re:/sap[-_ ]?05|mineur|tutelle|IMG_0043/i}],
-  faire:["Bilan, puis CRRA 15 en disant explicitement que la victime est mineure ou sous tutelle.",
-   "S'assurer que l'établissement a appelé les représentants légaux. S'ils ne sont pas joints, le transport décidé par le régulateur ne se diffère pas : il doit se positionner clairement.",
-   "Transport après régulation : ni forces de l'ordre, ni représentant légal, ni accompagnateur ne sont nécessaires. Les sapeurs-pompiers sont habilités à transporter seuls.",
-   "Se faire remettre les coordonnées des représentants légaux et, si possible, une copie de l'autorisation de soins. Les transmettre à l'hôpital.",
-   "Pendant tout le transport : deux sapeurs-pompiers, dont le chef d'agrès, dans la cellule.",
-   "Dans les messages au CODIS, au régulateur et dans le compte rendu : représentants légaux présents ou non, joints ou message laissé, demande du CRRA 15, avec ou sans accompagnant, place de l'accompagnant."],
-  rep:["Concerne toute victime de moins de 18 ans non émancipée, et toute personne sous tutelle.",
-   "Sans représentant légal, la victime est sous la protection et la responsabilité des sapeurs-pompiers, jusqu'à la structure d'accueil désignée par le régulateur.",
-   "Un accompagnateur peut être demandé pour le confort de la victime : l'établissement n'a aucune obligation d'en fournir.",
-   "L'information des représentants légaux revient au responsable d'établissement et au médecin régulateur."]},
+  blocs:[
+   {t:"Sur place",l:[
+     "Faites le bilan de la victime.",
+     "Vérifiez que l'établissement a bien appelé les représentants légaux.",
+     "Transmettez le bilan au CRRA 15 en disant explicitement que la victime est mineure, ou sous tutelle.",
+     "Suivez les consignes du médecin régulateur."]},
+   {t:"Si les représentants légaux ne sont pas joints",l:[
+     "Demandez au médecin régulateur de se positionner clairement sur le transport.",
+     "Transport décidé : partez sans attendre de les joindre."]},
+   {t:"Avant de partir",l:[
+     "Faites-vous remettre par le responsable d'établissement les coordonnées des représentants légaux, téléphone compris.",
+     "Demandez, si possible, une copie de l'autorisation de soins.",
+     "Si la victime a besoin d'être rassurée, demandez un accompagnateur : l'établissement est libre d'accepter ou non."]},
+   {t:"Pendant le transport, puis à l'hôpital",l:[
+     "Gardez deux sapeurs-pompiers, dont le chef d'agrès, dans la cellule pendant tout le transport.",
+     "Remettez à l'hôpital les coordonnées des représentants légaux et la copie de l'autorisation de soins."]},
+   {t:"Dans vos messages au CODIS, au régulateur et au compte rendu",puces:true,l:[
+     "Dites si les représentants légaux sont présents, joints par téléphone, ou si un message leur a été laissé.",
+     "Dites ce que le CRRA 15 a demandé.",
+     "Dites si la victime part avec ou sans accompagnant, et où il est placé par rapport à elle."]}],
+  rep:["Concerne toute victime de moins de 18 ans non émancipée, et toute personne sous tutelle : des personnes vulnérables, qui demandent une attention particulière.",
+   "La note pose que cette victime « doit être transportée en milieu hospitalier après régulation par le médecin du CRRA 15 ».",
+   "Après régulation, vous pouvez transporter seuls : la présence des forces de l'ordre, d'un représentant légal ou d'un accompagnateur scolaire n'est pas nécessaire.",
+   "Sans représentant légal, la victime est sous votre protection et votre responsabilité, jusqu'à la structure d'accueil indiquée par le régulateur.",
+   "Écoles, accueils périscolaires, centres de vacances : les encadrants ont pour seule obligation de contacter les représentants légaux.",
+   "Transport sans les représentants légaux : ils sont informés par le responsable d'établissement et par le médecin régulateur."]},
  {id:"nuit",t:"Accident de la route, la nuit",mots:"avp routier éclairage public balisage vsr vpa vlcg chef de groupe départ type sécurisation",
   docs:[{k:"2023-61",l:"Consigne opérationnelle 2023-61",d:"2023-03-15",re:/2023[-_ ]61|nuit/i}],
-  faire:["Tout départ pour accident de la route la nuit, quel que soit le lieu : le départ type est strictement respecté, au minimum VSAV + VSR ou VPA + VLCG.",
-   "Zone éclairée, ou sécurisée par les forces de l'ordre : le COS peut annuler l'engagement de ces moyens, même s'ils sont en transit."],
+  blocs:[
+   {t:"La règle",puces:true,l:[
+     "La nuit, tout départ pour accident de la route comprend au minimum VSAV + VSR ou VPA + VLCG, quel que soit le lieu."]},
+   {t:"Arrivé sur les lieux, comme COS",l:[
+     "Regardez si la zone est éclairée, ou sécurisée par les forces de l'ordre.",
+     "Si elle l'est : vous pouvez annuler le VSR ou le VPA et le VLCG, même s'ils sont en transit.",
+     "Sinon : gardez ces moyens, ils servent à la mise en sécurité des intervenants."]}],
   rep:["Raison : l'éclairage public est de plus en plus souvent éteint la nuit. Il n'y a plus assez de lumière pour aborder les victimes et baliser la zone."]},
  {id:"sansabri",t:"Personne sans abri",mots:"sdf sans domicile 115 maraude hébergement refus décharge élu froid",
   docs:[{k:"2023-70",l:"Consigne opérationnelle 2023-70",d:"2023-06-05",re:/2023[-_ ]70|sans[-_ ]abri/i}],
-  faire:["Bilan, transmis au SAMU en conférence par le CTA. Toutes les communications passent par le CTA, pour être enregistrées.",
-   "Transport nécessaire et accepté : centre hospitalier désigné par le médecin régulateur.",
-   "Refus alors qu'elle semble en danger : la persuader, jamais par la force. En cas d'échec, rappeler le régulateur, qui confirme ou non l'hospitalisation, avec ou sans son consentement.",
-   "Nouveau refus catégorique : décharge signée par la victime, en présence de témoins (forces de l'ordre ou élu). Le CTA informe le 115 et la chaîne de commandement.",
-   "Hébergement accepté : avec le 115 sur le secteur, le VSAV transporte ; hors secteur, le transport est décidé par l'élu ou les forces de l'ordre.",
-   "Pas de mise à l'abri, par choix ou faute de place : les forces de l'ordre et l'élu de permanence sont systématiquement informés.",
-   "Départ du VSAV : à l'arrivée de l'autorité municipale ou des forces de l'ordre. Si l'autorité municipale ne se déplace pas : signalement au cadre d'astreinte préfectorale et au procureur de permanence par le chef de site, puis départ une fois cette information remontée par le CTA."],
+  blocs:[
+   {t:"Dans tous les cas",l:[
+     "Faites le bilan.",
+     "Transmettez-le au SAMU, en conférence par le CTA.",
+     "Passez toutes vos communications par le CTA : elles sont enregistrées."]},
+   {t:"Elle doit être transportée et l'accepte",puces:true,l:[
+     "Transportez-la vers le centre hospitalier désigné par le médecin régulateur."]},
+   {t:"Elle refuse le transport alors qu'elle semble en danger",l:[
+     "Cherchez à la convaincre, avec tout l'équipage, par la persuasion seulement.",
+     "Si elle refuse encore : rappelez le médecin régulateur. Il confirme ou non l'hospitalisation, avec ou sans son consentement.",
+     "Si elle refuse de nouveau, catégoriquement : faites-lui signer une décharge, devant témoins (forces de l'ordre ou élu).",
+     "Le CTA informe alors le 115 et la chaîne de commandement."]},
+   {t:"Elle accepte un hébergement, sans maraude disponible",puces:true,l:[
+     "Hébergement du 115 sur le secteur : transportez-la avec le VSAV.",
+     "Hébergement hors secteur : le transport est décidé par l'élu ou les forces de l'ordre."]},
+   {t:"Elle n'est pas mise à l'abri, par choix ou faute de place",l:[
+     "Faites informer les forces de l'ordre et l'élu de permanence : c'est systématique.",
+     "Attendez sur place l'arrivée de l'autorité municipale ou des forces de l'ordre.",
+     "Si l'autorité municipale ne se déplace pas : le chef de site signale la situation au cadre d'astreinte préfectorale et au procureur de permanence. Repartez une fois cette information remontée par le CTA."]}],
   verif:"Le texte de la note dit de partir « une fois l'élu ou les forces de l'ordre informés » ; son schéma dit « à leur arrivée ». Cette fiche retient l'arrivée, lecture la plus protectrice pour la victime. À faire préciser par le groupement Opérations.",
   rep:["Le CTA demande au 115 si une maraude est présente et si des places d'accueil sont disponibles.",
    "La note vise les prises en charge par conditions climatiques difficiles, mais sa procédure vaut pour tout secours à une personne sans abri."]},
  {id:"places",t:"Nombre de personnes dans le VSAV",mots:"places accompagnant smur ceinture poids masse stagiaire équipage",
   docs:[{k:"2023-18",l:"Consigne opérationnelle 2023-18",d:"2023-01-25",re:/2023[-_ ]18|nombre[-_ ]personnes/i}],
-  faire:["VSAV des centres mixtes (La Couronne, Cognac, Angoulême : sept véhicules, immatriculations dans la note) : 4 personnes au plus, en plus de la victime sur le brancard.",
-   "Autres VSAV : 5 personnes en plus de la victime.",
-   "Tout le monde est ceinturé.",
-   "Avec le SMUR : le chef d'agrès reste maître de son engin. Il s'entend avec le médecin pour décider qui monte dans la VL du SMUR et qui reste dans le VSAV."],
+  blocs:[
+   {t:"Avant de partir, comptez les personnes à bord",l:[
+     "VSAV des centres mixtes (La Couronne, Cognac, Angoulême : sept véhicules, immatriculations dans la note) : 4 personnes au plus, en plus de la victime sur le brancard.",
+     "Autres VSAV : 5 personnes au plus, en plus de la victime.",
+     "Attachez tout le monde : chaque personne à bord est ceinturée."]},
+   {t:"Avec une équipe du SMUR",l:[
+     "Voyez avec le médecin de combien de personnes il a besoin dans le VSAV.",
+     "Décidez avec lui qui, de votre équipage, monte dans la VL du SMUR et qui reste dans le VSAV. Vous restez maître des décisions pour votre engin."]}],
   rep:["Un équipage de quatre et un accompagnant font cinq personnes : la limite de 4 est dépassée.",
    "La règle suit le véhicule, même s'il change de centre.",
    "Origine : le véhicule ne doit pas dépasser 3 500 kg en circulation."]},
  {id:"bariatrique",t:"Victime de plus de 150 kg",mots:"brancard bariatrique obésité poids grimp carence",
   docs:[{k:"2015-35",l:"Consigne opérationnelle 15-35",d:"2015-12-14",re:/2015[-_ ]35|FMO[-_ ]brancard/i},
         {k:"2022-23",l:"Consigne opérationnelle 2022-23, palliatif",d:"2022-05-19",re:/2022[-_ ]23|palliatif/i}],
-  faire:["Brancard bariatrique : pour une victime de plus de 150 kg. Charge limite 290 kg, victime et matériel compris.",
-   "C'est le COS qui demande son engagement. Le VSAV qui l'apporte vient en complément du départ type, et la chaîne de commandement est avertie.",
-   "Brancard indisponible (consigne de 2022) : appel aux secours de proximité et à une équipe GRIMP ; transport par un VSAV de l'agglomération d'Angoulême ou du CIS de Cognac."],
+  blocs:[
+   {t:"Si le brancard bariatrique est disponible (consigne de 2015)",l:[
+     "Demandez-le, comme COS : il arrive avec un VSAV de l'agglomération d'Angoulême, en complément du départ type.",
+     "Vérifiez la charge : 290 kg au plus, victime et matériel compris."]},
+   {t:"S'il est indisponible (consigne de 2022)",l:[
+     "Faites appel aux secours de proximité et à une équipe GRIMP.",
+     "Faites transporter la victime par un VSAV de l'agglomération d'Angoulême ou du CIS de Cognac."]}],
   verif:"La consigne de 2022 vaut « jusqu'à nouvel ordre » : le brancard a pu être remis en service depuis. À vérifier.",
-  rep:["Brancard affecté au CIS Angoulême, compatible avec les VSAV de l'agglomération.",
+  rep:["Le brancard bariatrique sert pour une victime de plus de 150 kg. Il est affecté au CIS Angoulême et compatible avec les VSAV de l'agglomération.",
+   "La chaîne de commandement est avertie de son engagement.",
    "La consigne de 2022 ne s'applique pas aux carences d'un transporteur sanitaire privé."]},
  {id:"psy",t:"Troubles psychiatriques, soins sans consentement",mots:"psychiatrie agitation contention sangler spdt spdtu sppi spdre tiers certificat arrêté maire préfet hospitalisation sap 06",
   docs:[{k:"2018-56",l:"Consigne opérationnelle 2018-56, fiche CO SAP 06",d:"2018-04-27",re:/2018[-_ ]56|psychiatri/i},
         {k:"ssc-tableau",l:"Tableau des mesures de soins sans consentement",d:"",re:/tableau.*soins sans consentement/i},
         {k:"ssc-memo",l:"Mémo « Soins sans consentement »",d:"",re:/soins sans consentement/i}],
-  faire:["Aucune contrainte : les sapeurs-pompiers ne contraignent pas, n'attachent pas, n'immobilisent pas par la force.",
-   "Si nécessaire, les forces de l'ordre sont demandées, comme témoins, voire pour neutraliser. S'il faut sangler la personne : sous leur contrôle.",
-   "Régulation médicale obligatoire : elle confirme la destination, urgences de proximité ou structure spécialisée.",
-   "Certificats médicaux, demande du tiers, arrêté : le SAMU s'assure qu'ils sont établis. Les sapeurs-pompiers les remettent à la structure qui reçoit le patient.",
-   "Ce transport n'est pas une mission des sapeurs-pompiers : il peut leur être demandé en cas d'extrême urgence. Pas de transport entre deux structures de soins."],
-  rep:["SL : soins libres, avec le consentement du patient.",
+  blocs:[
+   {t:"Dans tous les cas",l:[
+     "Passez par la régulation médicale : elle est obligatoire, et c'est elle qui confirme la destination, urgences de proximité ou structure spécialisée.",
+     "Laissez toute contrainte physique aux forces de l'ordre : contraindre, attacher ou immobiliser par la force n'est pas le rôle des sapeurs-pompiers."]},
+   {t:"Si la situation le nécessite",l:[
+     "Demandez les forces de l'ordre : comme témoins, voire pour neutraliser la personne.",
+     "S'il faut la sangler : faites-le sous leur contrôle."]},
+   {t:"Pour un transport en soins sans consentement",l:[
+     "Prenez les certificats : certificats médicaux, demande du tiers ou décision du représentant de l'État. C'est le SAMU qui s'assure qu'ils sont établis.",
+     "Remettez-les à la structure qui reçoit le patient.",
+     "Transportez vers la destination confirmée par le médecin régulateur."]}],
+  rep:["Ce transport n'est pas une mission des sapeurs-pompiers : le SDIS peut être sollicité en cas d'extrême urgence. Les transports entre deux structures de soins ne sont pas assurés.",
+   "SL : soins libres, avec le consentement du patient.",
    "SPDT : à la demande d'un tiers. Deux certificats médicaux de moins de 15 jours, dont un d'un médecin extérieur à l'établissement d'accueil, et la demande manuscrite du tiers avec la copie de sa pièce d'identité.",
    "SPDTU : à la demande d'un tiers, en urgence. Un seul certificat médical.",
    "SPPI : péril imminent, sans tiers. Un certificat d'un médecin extérieur à l'établissement d'accueil. La note de 2018 écrit « SPPT ».",
@@ -4959,9 +5008,13 @@ const NOTES=[
    "Ne pas confondre l'arrêté et la réquisition des forces de l'ordre."]},
  {id:"perfusee",t:"Victime perfusée",mots:"perfusion voie veineuse cathéter infirmier transport",
   docs:[{k:"2015-33",l:"Consigne opérationnelle 15-33",d:"2015-10-27",re:/voie[-_ ]veineuse|perfus|15[-_ ]33/i}],
-  faire:["Victime déjà perfusée : bilan au médecin régulateur, qui autorise ou non le transport par le VSAV.",
-   "Avec son autorisation, le transport se fait sans accompagnement médical ni paramédical : l'équipage surveille la voie veineuse."],
-  rep:["La surveillance d'une voie veineuse fait partie de la formation secouriste depuis 2016."]}
+  blocs:[
+   {t:"Victime déjà perfusée",l:[
+     "Faites le bilan et transmettez-le au médecin régulateur.",
+     "Attendez sa réponse : il autorise ou non le transport par le VSAV.",
+     "Transport autorisé : surveillez la voie veineuse pendant le trajet."]}],
+  rep:["Avec l'autorisation du régulateur, le transport se fait sans accompagnement médical ni paramédical.",
+   "La surveillance d'une voie veineuse fait partie de la formation secouriste depuis le 1er janvier 2016."]}
 ];
 NOTES.forEach(n=>{if(n.blocs)n.faire=n.blocs.flatMap(b=>b.l);});
 const bibDocsTous=()=>NOTES.flatMap(n=>n.docs.map(d=>Object.assign({fiche:n.id},d)));
@@ -4988,10 +5041,11 @@ async function bibFaire(mode,fn){
     tx.oncomplete=()=>{db.close();ok(rq&&rq.result);};tx.onerror=tx.onabort=()=>{db.close();ko(tx.error);};});
 }
 async function bibCharger(){
-  bibStock={};
+  const neuf={};   // la liste n'est remplacée qu'une fois relue en entier : pas d'état vide entre-temps
   try{
     const cles=await bibFaire("readonly",st=>st.getAllKeys());
-    for(const k of cles||[]){const v=await bibFaire("readonly",st=>st.get(k));if(v)bibStock[k]={nom:v.nom,type:v.type};}
+    for(const k of cles||[]){const v=await bibFaire("readonly",st=>st.get(k));if(v)neuf[k]={nom:v.nom,type:v.type};}
+    bibStock=neuf;
   }catch(e){bibStock=null;}
 }
 function bibFicheHTML(n){
