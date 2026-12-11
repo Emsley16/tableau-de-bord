@@ -365,6 +365,8 @@ body.essai .carte.ipmc,body.essai #tutelle,body.essai #rlBox{display:none!import
 .fi[open]>summary{border-bottom:1px solid var(--border)}
 .fi .fb{padding:2px 14px 14px}
 .fi h3{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px;font-weight:700}
+.fi h4{font-size:14px;font-weight:700;margin:14px 0 6px;color:var(--acc)}
+.fi h3+h4{margin-top:4px}
 .fi ol,.fi ul{padding-left:20px;font-size:14px;line-height:1.45}
 .fi li{margin-bottom:6px}
 .fi .fv{background:var(--acc-s);border:1px solid var(--acc);border-radius:9px;padding:9px 11px;font-size:13px;line-height:1.4;margin-top:10px}
@@ -1194,7 +1196,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.09j";
+const VERSION="2026.12.11a";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -4872,14 +4874,27 @@ function majEtatsBilan(){
 const NOTES=[
  {id:"ipm",t:"Ivresse publique manifeste",mots:"alcool ivre ivresse ipm fsi police gendarmerie requalification",ecran:"ipm",
   docs:[{k:"2026-19",l:"Consigne opérationnelle 2026-19",d:"2026-12-08",re:/2026[-_ ]19|ivresse/i}],
-  faire:["Bilan secouriste complet : rechercher une détresse vitale, une blessure.",
-   "Bilan au CRRA 15 : la régulation médicale est systématique. Aucun moyen ne quitte les lieux avant la décision du médecin régulateur.",
-   "Pas de transport, et aucun tiers de confiance proche et identifié : message au CODIS. Demande des FSI, information de l'autorité municipale, requalification en « Ivresse Publique Manifeste ».",
-   "Dix minutes après la demande, sans FSI sur les lieux : deuxième message au CODIS.",
-   "Mineur : jamais laissé sur place sans prise en charge. Il est confié à un représentant légal ou aux FSI, et le départ n'a lieu qu'après cette prise en charge effective."],
-  rep:["Signes : haleine fortement alcoolisée, propos incohérents, démarche titubante, perte d'équilibre, yeux vitreux.",
+  blocs:[
+   {t:"Dans tous les cas",l:[
+     "Faites un bilan secouriste complet : cherchez une détresse vitale, une blessure.",
+     "Transmettez le bilan au CRRA 15, pour régulation médicale.",
+     "Restez sur place jusqu'à la décision du médecin régulateur."]},
+   {t:"Ensuite, selon sa décision",puces:true,l:[
+     "Transport : transportez la personne au centre hospitalier.",
+     "Pas de transport, et un tiers de confiance peut la prendre en charge : la personne lui est confiée.",
+     "Pas de transport, et aucun tiers de confiance : passez le premier message au CODIS. Vous demandez les FSI, l'information de l'autorité municipale et la requalification en « Ivresse Publique Manifeste »."]},
+   {t:"Dix minutes après votre demande, si aucune FSI n'est sur place",l:[
+     "Passez le deuxième message au CODIS : « FSI non présentée à la suite de la demande initiale réalisée à [heure], VSAV en attente. »",
+     "Attendez la directive : le chef de colonne la donne au chef de salle du CODIS, après avoir joint son homologue des FSI.",
+     "Appliquez-la. Quatre directives sont prévues : attendre une patrouille dans les 15 minutes, non disponible radio ; attendre une patrouille dans les 15 minutes, disponible radio ; déposer la personne au commissariat ; la laisser sur les lieux."]},
+   {t:"Si la personne est mineure",l:[
+     "Restez avec elle jusqu'à ce qu'elle soit confiée à un représentant légal ou aux FSI.",
+     "Repartez seulement après cette prise en charge effective."]}],
+  rep:["Ivresse publique manifeste : dans un lieu public ou accessible au public, un ou plusieurs signes évidents. Haleine fortement alcoolisée, propos incohérents, démarche titubante, perte d'équilibre, yeux vitreux.",
+   "Tiers de confiance : une personne immédiatement proche, identifiée, en mesure de prendre en charge la personne.",
    "FSI : police nationale, police municipale, gendarmerie.",
-   "Après la relance, le chef de colonne décide avec son homologue des FSI : attente d'une patrouille dans les 15 minutes, dépôt au commissariat par le VSAV, ou personne laissée sur les lieux."]},
+   "Premier message : « Après régulation CRRA 15, sommes en présence d'un homme ou d'une femme de … ans en état d'ivresse publique manifeste. Je demande les FSI et l'information de l'autorité municipale ainsi que la requalification de l'intervention en « Ivresse Publique Manifeste ». » L'écran « Ivresse publique » le prépare avec le sexe et l'âge saisis.",
+   "Après ce message, le CODIS demande les FSI, informe le maire ou son représentant et requalifie l'intervention."]},
  {id:"mineur",t:"Mineur ou personne sous tutelle",mots:"enfant adolescent parents tuteur représentants légaux école établissement scolaire accompagnant sap 05",
   docs:[{k:"sap05",l:"Consigne opérationnelle CO SAP 05",d:"2018-04",re:/sap[-_ ]?05|mineur|tutelle|IMG_0043/i}],
   faire:["Bilan, puis CRRA 15 en disant explicitement que la victime est mineure ou sous tutelle.",
@@ -4948,6 +4963,7 @@ const NOTES=[
    "Avec son autorisation, le transport se fait sans accompagnement médical ni paramédical : l'équipage surveille la voie veineuse."],
   rep:["La surveillance d'une voie veineuse fait partie de la formation secouriste depuis 2016."]}
 ];
+NOTES.forEach(n=>{if(n.blocs)n.faire=n.blocs.flatMap(b=>b.l);});
 const bibDocsTous=()=>NOTES.flatMap(n=>n.docs.map(d=>Object.assign({fiche:n.id},d)));
 // « 5 juin 2023 · il y a 3 ans » ; une note sans date le dit
 function bibDate(d){
@@ -4986,7 +5002,9 @@ function bibFicheHTML(n){
          :'<button class="btn2 manq" data-ba="'+d.k+'">Note complète : l\'ajouter sur ce téléphone</button>')+'</div>';}).join("");
   return'<details class="fi" data-f="'+n.id+'"'+(bibOuvertes.has(n.id)?" open":"")+'><summary><b>'+esc(n.t)+'</b><em>'+
     n.docs.map(d=>esc(d.l.replace(/^Consigne opérationnelle /,"Consigne "))+(d.d?" · "+bibDate(d.d).split(" · ")[0]:"")).join(" ; ")+'</em></summary><div class="fb">'+
-    '<h3>Sur le terrain</h3><ol>'+n.faire.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ol>'+
+    '<h3>Sur le terrain</h3>'+(n.blocs
+      ?n.blocs.map(b=>'<h4>'+esc(b.t)+'</h4>'+(b.puces?'<ul>':'<ol>')+b.l.map(x=>"<li>"+esc(x)+"</li>").join("")+(b.puces?'</ul>':'</ol>')).join("")
+      :'<ol>'+n.faire.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ol>')+
     (n.verif?'<div class="fv"><b>À vérifier.</b> '+esc(n.verif)+'</div>':"")+
     (n.rep&&n.rep.length?'<h3>Repères</h3><ul>'+n.rep.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul>':"")+
     (n.ecran?'<button class="btn2" data-be="'+n.ecran+'" style="margin-top:8px">Ouvrir l\'écran « '+esc(ECRANS[n.ecran].titre)+' »</button>':"")+

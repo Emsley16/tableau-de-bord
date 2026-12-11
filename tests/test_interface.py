@@ -1368,6 +1368,13 @@ with sync_playwright() as pw:
              pb.evaluate("""NOTES.every(n=>n.faire.length>=2&&n.docs.length>=1)&&document.querySelectorAll('.fi h3').length>=16
                &&[...document.querySelectorAll('.fi[data-f=perfusee] .fdoc')].map(e=>e.firstChild.textContent).join('')"""),
              "Consigne opérationnelle 15-33 · 27 octobre 2015 · il y a 11 ans")
+    verifier("Fiche ivresse : les actions sont rangées par situation, à l'impératif, dans l'ordre de la consigne",
+             [pb.evaluate("[...document.querySelectorAll('.fi[data-f=ipm] h4')].map(e=>e.textContent)"),
+              pb.evaluate("[...document.querySelectorAll('.fi[data-f=ipm] h4+ol>li:first-child, .fi[data-f=ipm] h4+ul>li:first-child')].map(e=>e.textContent.split(/[ ,:]/)[0])"),
+              pb.evaluate("document.querySelectorAll('.fi[data-f=ipm] ol>li, .fi[data-f=ipm] .fb>ul:not(:last-of-type)>li').length>=11"),
+              pb.evaluate("NOTES.find(n=>n.id==='ipm').faire.length"), pb.evaluate("document.querySelectorAll('.fi[data-f=nuit] h4').length")],
+             [["Dans tous les cas", "Ensuite, selon sa décision", "Dix minutes après votre demande, si aucune FSI n'est sur place", "Si la personne est mineure"],
+              ["Faites", "Transport", "Passez", "Restez"], True, 11, 0])
     verifier("Âge des notes : calculé à la date du jour ; une note sans date le dit",
              pb.evaluate("[bibDate('2026-12-08'),bibDate('2018-04'),bibDate('2023-12-10'),bibDate('')]"),
              ["8 décembre 2026 · moins d'un an", "avril 2018 · il y a 8 ans", "10 décembre 2023 · il y a 2 ans", "non datée"])
