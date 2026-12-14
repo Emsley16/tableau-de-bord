@@ -307,6 +307,13 @@ input.champ[type=date]::-webkit-date-and-time-value, input.champ[type=time]::-we
 .jours-stage .qui { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 .jours-stage .nb { flex-basis: 100%; color: var(--brume); font-size: .8rem; }
 .nomf { background: var(--coque2); border: 1px solid var(--trait); border-radius: 6px; padding: 4px 8px; font: 500 .92rem var(--titre); overflow-wrap: anywhere; }
+.equipe-stage { margin-top: 14px; border: 1px solid var(--trait); border-radius: 10px; }
+.equipe-stage > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; min-height: 46px; font-weight: 600; }
+.equipe-stage > summary::-webkit-details-marker { display: none; }
+.equipe-stage > summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -5px 5px 0; border-right: 2px solid var(--lueur); border-bottom: 2px solid var(--lueur); transform: rotate(45deg); }
+.equipe-stage[open] > summary { border-bottom: 1px solid var(--trait); }
+.equipe-stage[open] > summary::after { transform: rotate(-135deg); margin-top: 5px; }
+.equipe-stage > .dedans { padding: 12px; }
 .equipe { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .equipe > li > .rang { flex-wrap: nowrap; gap: 10px; }
 .equipe > li > .rang > span { min-width: 0; overflow-wrap: anywhere; }
@@ -1381,14 +1388,14 @@ window.__STAGES__ = [];
   const SEED_STAGES = window.__STAGES__ || [];   // stages d'un jeu d'essai ; vide dans le programme publié
   const OPT = window.__OPTIONS__ || {};   // nom du centre, du service et signature d'un jeu d'essai
   const VERSION = 29;
-  const EDITION = 'édition 33 du 14 décembre 2026';   // numéro visible en bas de chaque écran : sert à vérifier quel fichier est ouvert
+  const EDITION = 'édition 34 du 14 décembre 2026';   // numéro visible en bas de chaque écran : sert à vérifier quel fichier est ouvert
   const $ = (sel, el) => (el || document).querySelector(sel);
   const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pl = (n, mot, plur) => n + ' ' + (n > 1 ? (plur || mot + 's') : mot);
   const stMin = (k) => (k === 'SPP' || k === 'SPV' ? C.STATUTS[k] : (C.STATUTS[k] || '').toLowerCase());   // un sigle reste en capitales au milieu d'une phrase
   const hh = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',') + ' h';
 
-  const ui = { vue: 'synthese', fEff: 'tous', qEff: '', fViv: 'tous', qViv: '', fInsc: 'tous', qInsc: '', vivierOuvert: null, anneeEff: null, dem: { dest: 'formation', coches: {}, autre: {} }, stockage: false, feuille: null, coches: new Set() };
+  const ui = { vue: 'synthese', fEff: 'tous', qEff: '', fViv: 'tous', qViv: '', fInsc: 'tous', qInsc: '', vivierOuvert: null, anneeEff: null, dem: { dest: 'formation', coches: {}, autre: {} }, stockage: false, feuille: null, coches: new Set(), equipes: new Set() };   // equipes : stages dont l'équipe est dépliée
   let S;
 
   /* ---------- stockage ---------- */
@@ -1720,9 +1727,10 @@ window.__STAGES__ = [];
       + '<div class="rang entre"><h3>' + h(s.titre) + '</h3>' + (arch ? '<span class="etat off">Archivé</span>' : '') + '</div>'
       + '<p class="quand petit">' + h(C.plageStage(s)) + (s.num ? ', n° ' + h(s.num) : '') + (s.lieu ? ', ' + h(s.lieu) : '') + '</p>'
       + '<ul class="jours-stage">' + jours + '</ul>'
-      + '<h4>Équipe de formateurs' + (s.formateurs.length ? ' (' + s.formateurs.length + ')' : '') + '</h4>'
-      + (equipe ? '<ul class="equipe">' + equipe + '</ul>' + (arch ? '' : '<p class="discret petit" style="margin-top:8px">Touchez une date sous un nom : verte, le formateur est disponible ce jour-là.</p>')
-        : '<p class="vide">Aucun formateur pour l\'instant.</p>')
+      // l'équipe et ses jours de disponibilité sont repliés par défaut : la fiche se lit jour par jour, et on déplie pour modifier
+      + (equipe ? '<details class="equipe-stage" data-equipe="' + sid + '"' + (ui.equipes.has(s.id) ? ' open' : '') + '><summary><span>Équipe de formateurs <span class="discret">(' + s.formateurs.length + ')</span></span></summary><div class="dedans">'
+          + '<ul class="equipe">' + equipe + '</ul>' + (arch ? '' : '<p class="discret petit" style="margin-top:10px">Touchez une date sous un nom : verte, le formateur est disponible ce jour-là.</p>') + '</div></details>'
+        : '<h4>Équipe de formateurs</h4><p class="vide">Aucun formateur pour l\'instant.</p>')
       + '<label class="notes-stage">Notes<textarea class="champ" data-notes-stage="' + sid + '" placeholder="Points à confirmer, logistique"' + (arch ? ' readonly' : '') + '>' + h(s.notes || '') + '</textarea></label>'
       + '<div class="pied rang">' + (arch
         ? '<button type="button" class="btn" data-a="restaurer-stage" data-s="' + sid + '">Restaurer</button><button type="button" class="btn danger" data-a="f-supprimer-stage" data-s="' + sid + '">Supprimer</button>'
@@ -2183,7 +2191,7 @@ window.__STAGES__ = [];
     'f-actions-stage': (d) => feuilleActionsStage(d.s),
     'f-mail-stages': (d) => feuilleMailStages(d.s || ''),
     'copier-stages': () => copierTexte($('#txt-stages').value, 'Texte copié'),
-    'ajouter-f-stage': (d) => { const r = C.ajouterFormateurStage(S, d.s, { agentId: d.id }); if (jouer(r)) { fermer(); maj(r.formateur.nom + ' ajouté : touchez ses jours de disponibilité'); } },
+    'ajouter-f-stage': (d) => { const r = C.ajouterFormateurStage(S, d.s, { agentId: d.id }); if (jouer(r)) { ui.equipes.add(d.s); fermer(); maj(r.formateur.nom + ' ajouté : touchez ses jours de disponibilité'); } },
     'retirer-f-stage': (d) => { const r = C.retirerFormateurStage(S, d.s, +d.i); if (jouer(r)) maj(r.nom + ' retiré de l\'équipe'); },
     'jour-stage': (d) => { if (jouer(C.basculerJourStage(S, d.s, +d.i, d.j))) maj(); },
     'tous-jours-stage': (d) => { if (jouer(C.basculerTousJoursStage(S, d.s, +d.i))) maj(); },
@@ -2260,7 +2268,7 @@ window.__STAGES__ = [];
       ui.anStages = String(C.anneeStage(r.stage)); ui.vue = 'stages'; fermer();
       maj(d.s ? 'Stage enregistré' + (r.retirees ? ' : ' + pl(r.retirees, 'disponibilité retirée', 'disponibilités retirées') + ' avec les jours supprimés' : '') : 'Stage créé : ajoutez son équipe de formateurs');
     },
-    'formateur-stage': (f, d) => { const r = C.ajouterFormateurStage(S, d.s, { nom: f.nom.value, prenom: f.prenom.value }); if (jouer(r)) { fermer(); maj(r.formateur.nom + ' ajouté : touchez ses jours de disponibilité'); } },
+    'formateur-stage': (f, d) => { const r = C.ajouterFormateurStage(S, d.s, { nom: f.nom.value, prenom: f.prenom.value }); if (jouer(r)) { ui.equipes.add(d.s); fermer(); maj(r.formateur.nom + ' ajouté : touchez ses jours de disponibilité'); } },
     cloturer: (f, d) => {
       const res = {}; C.session(S, d.s).stagiaires.forEach((id) => { const el = f.elements['r-' + id]; if (el) res[id] = el.value; });
       if (jouer(C.cloturerSession(S, d.s, f.pvDate.value, f.pvRef.value.trim(), res))) { fermer(); maj('Session clôturée'); }
@@ -2379,7 +2387,10 @@ window.__STAGES__ = [];
       r.readAsText(t.files[0]); t.value = '';
     }
   });
-  document.addEventListener('toggle', (ev) => { if (ev.target.id === 'det-vivier') ui.vivierOuvert = ev.target.open; }, true);
+  document.addEventListener('toggle', (ev) => {
+    if (ev.target.id === 'det-vivier') ui.vivierOuvert = ev.target.open;
+    else if (ev.target.dataset && ev.target.dataset.equipe && ev.target.isConnected) { if (ev.target.open) ui.equipes.add(ev.target.dataset.equipe); else ui.equipes.delete(ev.target.dataset.equipe); }   // l'état déplié survit au réaffichage
+  }, true);
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && ui.feuille) return demanderFermer();
     const c = ev.target;   // Entrée dans un champ : même effet que le bouton d'enregistrement du formulaire
