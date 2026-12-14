@@ -329,6 +329,8 @@ input.champ[type=date]::-webkit-date-and-time-value, input.champ[type=time]::-we
 .recap b { font: 600 1.05rem var(--titre); }
 .recap span { color: var(--brume); font-size: .9rem; }
 .jours-coches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; margin-top: 4px; }
+.adresses > summary { cursor: pointer; color: var(--lueur); padding: 8px 0; font-size: .95rem; }
+.adresses > .form { margin: 6px 0 4px; }
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: var(--clair); }
 a.btn.fort { color: #071530; }
 @page { size: A4; margin: 14mm; }
@@ -1235,9 +1237,42 @@ a.btn.fort { color: #071530; }
     return { objet, corps: L.join('\n').replace(/\n+$/, '') };
   }
 
+  /* Rappel aux formateurs : ils figurent dans une équipe et doivent s'inscrire eux-mêmes sur l'annexe 5.
+     Un seul stage, ou tous ceux d'une liste ; les stages sans équipe sont laissés de côté. Renvoie { objet, corps }, ou null s'il n'y a personne à prévenir. */
+  function cleFormateurStage(state, f) { return f.agentId || cleNom(nomFormateurStage(state, f)); }
+  function texteRappelFormateurs(state, liste, aujourdhui) {
+    const avec = liste.filter((s) => s.formateurs.length); if (!avec.length) return null;
+    const un = avec.length === 1, an = anneeStage(avec[0]), L = ['Bonjour,', ''];
+    L.push(un ? 'Vous faites partie de l\'équipe de formateurs du stage ci-dessous. Merci de vous inscrire sur l\'annexe 5 pour ce stage, aux jours qui vous concernent.'
+      : 'Vous faites partie de l\'équipe de formateurs d\'un ou de plusieurs des stages ci-dessous. Merci de vous inscrire sur l\'annexe 5 pour chaque stage où vous figurez, aux jours qui vous concernent.');
+    avec.forEach((s) => {
+      const p = plageStage(s, true);
+      L.push('', s.titre + (s.num ? ', stage n° ' + s.num : ''));
+      L.push(p.charAt(0).toUpperCase() + p.slice(1) + (s.jours.length > 1 ? ' (' + s.jours.length + ' jours)' : '') + (s.lieu ? ', ' + s.lieu : ''));
+      s.formateurs.forEach((f) => {
+        const ds = s.jours.filter((j) => f.jours.includes(j));
+        L.push('- ' + nomFormateurStage(state, f) + ' : ' + (!ds.length ? 'jours à préciser' : ds.length === s.jours.length && s.jours.length > 1 ? 'stage complet' : ds.map((j) => jourMois(j)).join(', ')));
+      });
+    });
+    L.push('', 'Merci de me prévenir si vos disponibilités changent.', '', 'Cordialement,', (state.prefs && state.prefs.signature) || '');
+    return { objet: (un ? libelleStage(avec[0]) : 'Stages ' + an) + ' : inscription sur l\'annexe 5', corps: L.join('\n').replace(/\n+$/, '') };
+  }
+  // les formateurs d'une liste de stages, une fois chacun, avec l'adresse de messagerie retenue pour eux
+  function adressesFormateurs(state, liste) {
+    const par = {};
+    liste.forEach((s) => { s.formateurs.forEach((f) => { const k = cleFormateurStage(state, f); if (!par[k]) par[k] = { cle: k, nom: nomFormateurStage(state, f), adresse: (state.adresses || {})[k] || '' }; }); });
+    return Object.keys(par).map((k) => par[k]).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  }
+  function noterAdresse(state, cle, adresse) {
+    state.adresses = state.adresses || {};
+    const v = String(adresse || '').trim();
+    if (v) state.adresses[cle] = v; else delete state.adresses[cle];
+    return { ok: true };
+  }
+
   function etatInitial(agents, cis, sessions, programmes, anciens, options) {
     const o = options || {};
-    const st = { version: 29, cis: cis || '', sdis: o.sdis || '', regles: JSON.parse(JSON.stringify(REGLES_DEFAUT)), agents: agents || [], sessions: [], prefs: { tri: 'grade', signature: o.signature || SIGNATURE_DEFAUT, contactFormation: o.contactFormation || '' }, historique: {}, archives: {}, programmes: {}, stages: [] };
+    const st = { version: 29, cis: cis || '', sdis: o.sdis || '', regles: JSON.parse(JSON.stringify(REGLES_DEFAUT)), agents: agents || [], sessions: [], prefs: { tri: 'grade', signature: o.signature || SIGNATURE_DEFAUT, contactFormation: o.contactFormation || '' }, historique: {}, archives: {}, programmes: {}, stages: [], adresses: {} };
     (o.stages || []).forEach((c) => { const x = JSON.parse(JSON.stringify(c)); const r = creerStage(st, x); if (r.ok) Object.assign(r.stage, { id: x.id || r.stage.id, archive: !!x.archive, notes: String(x.notes || ''), formateurs: (x.formateurs || []).map((f) => ({ agentId: f.agentId || '', nom: String(f.nom || ''), jours: (f.jours || []).filter((j) => r.stage.jours.includes(j)).sort() })) }); });
     (programmes || []).forEach((p) => { st.programmes[p.annee] = JSON.parse(JSON.stringify(p)); });
     // historique fourni avec la base (comptes rendus des années passées) : rangé par année, puis retiré des fiches
@@ -1255,7 +1290,7 @@ a.btn.fort { color: #071530; }
      Règle unique : on ajoute ce qui manque, on n'écrase jamais ce qui est déjà saisi.
      Renvoie le décompte de ce qui a été ajouté ; à appeler d'abord sur une copie pour annoncer le résultat. */
   function completerBase(base, autre) {
-    const R = { agents: 0, fiches: 0, journees: 0, historique: 0, anciens: 0, sessions: 0, inscriptions: 0, formateurs: 0, programmes: 0, stages: 0, equipiers: 0, ignores: [] };
+    const R = { agents: 0, fiches: 0, journees: 0, historique: 0, anciens: 0, sessions: 0, inscriptions: 0, formateurs: 0, programmes: 0, stages: 0, equipiers: 0, adresses: 0, ignores: [] };
     const copie = (x) => JSON.parse(JSON.stringify(x)), an = +base.regles.annee;
     const prenom = (a) => a.prenomComplet || a.prenom || '';
     base.historique = base.historique || {}; base.anciens = base.anciens || {}; base.programmes = base.programmes || {};
@@ -1326,7 +1361,9 @@ a.btn.fort { color: #071530; }
       });
       if (!s.notes && c.notes) s.notes = c.notes;
     });
-    R.total = R.agents + R.fiches + R.journees + R.historique + R.anciens + R.sessions + R.inscriptions + R.formateurs + R.programmes + R.stages + R.equipiers;
+    base.adresses = base.adresses || {};
+    Object.keys(autre.adresses || {}).forEach((k) => { if (!base.adresses[k] && autre.adresses[k]) { base.adresses[k] = autre.adresses[k]; R.adresses += 1; } });
+    R.total = R.agents + R.fiches + R.journees + R.historique + R.anciens + R.sessions + R.inscriptions + R.formateurs + R.programmes + R.stages + R.equipiers + R.adresses;
     return R;
   }
   // le décompte, en phrases
@@ -1342,6 +1379,7 @@ a.btn.fort { color: #071530; }
     if (R.formateurs) L.push(pl(R.formateurs, 'formateur désigné', 'formateurs désignés'));
     if (R.programmes) L.push(pl(R.programmes, 'programme ajouté', 'programmes ajoutés'));
     if (R.stages) L.push(pl(R.stages, 'stage ajouté', 'stages ajoutés'));
+    if (R.adresses) L.push(pl(R.adresses, 'adresse de messagerie de formateur ajoutée', 'adresses de messagerie de formateurs ajoutées'));
     if (R.equipiers) L.push(pl(R.equipiers, 'formateur ajouté à l\'équipe d\'un stage', 'formateurs ajoutés aux équipes des stages'));
     return L;
   }
@@ -1358,7 +1396,7 @@ a.btn.fort { color: #071530; }
     creerSession, copierSession, supprimerSession, deplacerStagiaire, ajouterFormateur, retirerFormateur,
     cloturerSession, promouvoirFormateur, rouvrirSession, noterPharmacie, limitePharmacie, informerPlanning, oublierPlanning, signatureSession, messagePlanning, ficheSession, texteSession, synthese, etatInitial, completerBase, resumeComplement,
     stage, joursEntre, anneeStage, jourMois, jourSemaine, plageStage, libelleStage, nomFormateurStage, creerStage, modifierStage, supprimerStage, archiverStage, archiverStagesAnnee,
-    ajouterFormateurStage, retirerFormateurStage, basculerJourStage, basculerTousJoursStage, anneesStages, stagesAnnee, stagesArchives, equipeParJour, recapFormateurs, texteStages
+    ajouterFormateurStage, retirerFormateurStage, basculerJourStage, basculerTousJoursStage, anneesStages, stagesAnnee, stagesArchives, equipeParJour, recapFormateurs, texteStages, texteRappelFormateurs, adressesFormateurs, noterAdresse
   };
 });
 
@@ -1388,7 +1426,7 @@ window.__STAGES__ = [];
   const SEED_STAGES = window.__STAGES__ || [];   // stages d'un jeu d'essai ; vide dans le programme publié
   const OPT = window.__OPTIONS__ || {};   // nom du centre, du service et signature d'un jeu d'essai
   const VERSION = 29;
-  const EDITION = 'édition 34 du 14 décembre 2026';   // numéro visible en bas de chaque écran : sert à vérifier quel fichier est ouvert
+  const EDITION = 'édition 35 du 14 décembre 2026';   // numéro visible en bas de chaque écran : sert à vérifier quel fichier est ouvert
   const $ = (sel, el) => (el || document).querySelector(sel);
   const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pl = (n, mot, plur) => n + ' ' + (n > 1 ? (plur || mot + 's') : mot);
@@ -1417,6 +1455,7 @@ window.__STAGES__ = [];
       if (!s.blocs || !s.blocs.length) s.blocs = d.regles.blocs.slice();
       s.statut = s.statut === 'realisee' ? 'realisee' : 'prevue';
     });
+    d.adresses = d.adresses && typeof d.adresses === 'object' && !Array.isArray(d.adresses) ? d.adresses : {};   // adresses de messagerie des formateurs des stages (édition 35)
     // mes stages : absents des bases d'avant l'édition 33
     d.stages = (Array.isArray(d.stages) ? d.stages : []).filter((s) => s && s.id).map((s) => {
       const jours = Array.from(new Set((Array.isArray(s.jours) ? s.jours : []).map(String).filter((j) => C.versJour(j) !== null))).sort();
@@ -1749,7 +1788,7 @@ window.__STAGES__ = [];
     return '<section class="bloc"><div class="rang entre"><h2>' + (arch ? 'Stages archivés' : 'Mes stages ' + v) + '</h2><button type="button" class="btn fort" data-a="f-stage">Créer un stage</button></div>'
       + '<p class="discret petit" style="margin-top:6px;max-width:70ch">Stages dont vous êtes responsable pédagogique : l\'équipe de formateurs et ses disponibilités, jour par jour.</p>'
       + (choix.length > 1 ? '<div class="filtres" role="group" aria-label="Année">' + choix.map((o) => '<button type="button" data-a="an-stages" data-v="' + o[0] + '" aria-pressed="' + (String(v) === o[0]) + '">' + o[1] + '</button>').join('') + '</div>' : '')
-      + (!arch && liste.length ? '<div class="rang" style="margin-top:10px"><button type="button" class="btn" data-a="f-mail-stages" data-s="">Récapitulatif par mail</button><button type="button" class="btn fin" data-a="f-archiver-stages" data-s="' + v + '">Archiver ' + v + '</button></div>' : '')
+      + (!arch && liste.length ? '<div class="rang" style="margin-top:10px"><button type="button" class="btn" data-a="f-mail-stages" data-s="">Envoyer un mail</button><button type="button" class="btn fin" data-a="f-archiver-stages" data-s="' + v + '">Archiver ' + v + '</button></div>' : '')
       + '</section>'
       + (liste.length ? '<div class="sessions" style="margin-top:14px">' + cartes + '</div>'
         : '<section class="bloc"><p>' + (arch ? 'Aucun stage archivé.' : 'Aucun stage pour ' + v + '.') + '</p>' + (arch ? '' : '<p class="discret petit" style="margin-top:6px">Créez le premier avec « Créer un stage », puis ajoutez son équipe de formateurs.</p>') + '</section>')
@@ -1805,18 +1844,36 @@ window.__STAGES__ = [];
   // récapitulatif à envoyer : un stage, ou tous ceux de l'année affichée. Le lien prépare le message dans la messagerie de l'appareil ; l'outil n'envoie rien lui-même.
   function lienMail(a, objet, corps) {
     const dest = String(a || '').split(/[\s,;]+/).filter(Boolean).map((x) => encodeURIComponent(x).replace(/%40/g, '@')).join(',');
-    return 'mailto:' + dest + '?subject=' + encodeURIComponent(objet || '') + '&body=' + encodeURIComponent(String(corps || '').replace(/\r?\n/g, '\r\n'));
+    return 'mailto:' + dest + '?subject=' + encodeURIComponent(String(objet || '').replace(/\s*\n\s*/g, ' ').trim()) + '&body=' + encodeURIComponent(String(corps || '').replace(/\r?\n/g, '\r\n'));
   }
-  function feuilleMailStages(sid) {
+  // deux messages : le récapitulatif pour le référent, ou le rappel d'inscription (annexe 5) pour les formateurs de l'équipe
+  function feuilleMailStages(sid, mode) {
     const liste = sid ? [C.stage(S, sid)].filter(Boolean) : C.stagesAnnee(S, anneeStages()); if (!liste.length) return;
-    const t = C.texteStages(S, liste, auj()), a = S.prefs.mailStages || '';
-    ouvrir('Récapitulatif par mail', '<div class="form"><label>Destinataires (adresses séparées par une virgule, facultatif)<input class="champ" id="mail-a" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + h(a) + '"></label>'
-      + '<label>Objet<input class="champ" id="mail-objet" value="' + h(t.objet) + '"></label>'
+    const f = mode === 'formateurs', sous = sid ? h(C.libelleStage(liste[0])) : pl(liste.length, 'stage') + ' ' + anneeStages();
+    const bascule = '<div class="filtres" role="group" aria-label="Destinataires du message" style="margin-top:0">'
+      + '<button type="button" data-a="f-mail-referent" data-s="' + h(sid || '') + '" aria-pressed="' + !f + '">Au référent</button>'
+      + '<button type="button" data-a="f-mail-formateurs" data-s="' + h(sid || '') + '" aria-pressed="' + f + '">Aux formateurs</button></div>';
+    const t = f ? C.texteRappelFormateurs(S, liste, auj()) : C.texteStages(S, liste, auj());
+    if (!t) return ouvrir('Envoyer un mail', bascule + '<p class="vide" id="sans-equipe">Aucun formateur dans ' + (liste.length > 1 ? 'les équipes de ces stages' : 'l\'équipe de ce stage') + ' : il n\'y a personne à prévenir.</p>', '', sous);
+    const F = f ? C.adressesFormateurs(S, liste) : [], n = F.filter((x) => x.adresse).length;
+    const dest = f ? F.map((x) => x.adresse).filter(Boolean).join(',') : (S.prefs.mailStages || '');
+    const champAdr = 'inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false"';
+    ouvrir('Envoyer un mail', bascule + '<div class="form">'
+      + (f ? '<details class="adresses"' + (n < F.length ? ' open' : '') + '><summary>Adresses des formateurs <span class="discret" id="nb-adr">(' + n + ' sur ' + F.length + ')</span></summary><div class="form">'
+          + F.map((x) => '<label>' + h(x.nom) + '<input class="champ" data-adr="' + h(x.cle) + '" ' + champAdr + ' value="' + h(x.adresse) + '"></label>').join('')
+          + '<p class="discret petit">Saisies une fois, retenues pour les messages suivants. Un formateur sans adresse est à ajouter à la main dans Mail.</p></div></details>'
+        : '<label>Destinataires (adresses séparées par une virgule, facultatif)<input class="champ" id="mail-a" ' + champAdr + ' value="' + h(dest) + '"></label>')
+      + '<label>Objet<textarea class="champ" id="mail-objet" rows="2" style="min-height:0;font-size:1rem">' + h(t.objet) + '</textarea></label>'   // sur deux lignes : un objet long reste lisible en entier sur un petit écran
       + '<label>Message<textarea class="champ" id="txt-stages" style="min-height:260px">' + h(t.corps) + '</textarea></label></div>'
-      + '<p class="discret petit" style="margin-top:8px">Vous pouvez corriger le texte. « Ouvrir dans Mail » prépare le message dans la messagerie de cet appareil : rien ne part tant que vous n\'avez pas touché « Envoyer ».</p>',
-      '<button type="button" class="btn" data-a="copier-stages">Copier le texte</button><a class="btn fort" id="lien-mail" href="' + h(lienMail(a, t.objet, t.corps)) + '">Ouvrir dans Mail</a>', sid ? h(C.libelleStage(liste[0])) : pl(liste.length, 'stage') + ' ' + anneeStages());
+      + '<p class="discret petit" style="margin-top:8px">' + (f ? 'Rappel d\'inscription pour les formateurs de l\'équipe, avec le numéro du stage et leurs jours. ' : 'Récapitulatif des équipes, jour par jour. ')
+      + 'Vous pouvez corriger le texte. « Ouvrir dans Mail » prépare le message dans la messagerie de cet appareil : rien ne part tant que vous n\'avez pas touché « Envoyer ».</p>',
+      '<button type="button" class="btn" data-a="copier-stages">Copier le texte</button><a class="btn fort" id="lien-mail" href="' + h(lienMail(dest, t.objet, t.corps)) + '">Ouvrir dans Mail</a>', sous);
   }
-  function majLienMail() { const l = $('#lien-mail'); if (l) l.href = lienMail($('#mail-a').value, $('#mail-objet').value, $('#txt-stages').value); }
+  function majLienMail() {
+    const l = $('#lien-mail'); if (!l) return;
+    const a = $('#mail-a') ? $('#mail-a').value : Array.from(document.querySelectorAll('#feuille [data-adr]')).map((e) => e.value.trim()).filter(Boolean).join(',');
+    l.href = lienMail(a, $('#mail-objet').value, $('#txt-stages').value);
+  }
 
   /* ---------- vue : état des lieux pour la hiérarchie ---------- */
   function vueRapport() {
@@ -2190,6 +2247,8 @@ window.__STAGES__ = [];
     'f-formateur-stage': (d) => feuilleFormateurStage(d.s),
     'f-actions-stage': (d) => feuilleActionsStage(d.s),
     'f-mail-stages': (d) => feuilleMailStages(d.s || ''),
+    'f-mail-referent': (d) => feuilleMailStages(d.s || ''),
+    'f-mail-formateurs': (d) => feuilleMailStages(d.s || '', 'formateurs'),
     'copier-stages': () => copierTexte($('#txt-stages').value, 'Texte copié'),
     'ajouter-f-stage': (d) => { const r = C.ajouterFormateurStage(S, d.s, { agentId: d.id }); if (jouer(r)) { ui.equipes.add(d.s); fermer(); maj(r.formateur.nom + ' ajouté : touchez ses jours de disponibilité'); } },
     'retirer-f-stage': (d) => { const r = C.retirerFormateurStage(S, d.s, +d.i); if (jouer(r)) maj(r.nom + ' retiré de l\'équipe'); },
@@ -2367,13 +2426,14 @@ window.__STAGES__ = [];
     else if (t.dataset.q === 'insc') { ui.qInsc = t.value; $('#liste-insc').innerHTML = listeInscription(t.dataset.s); }
     else if (t.dataset.q === 'fstage') { const v = sansAccent(t.value.trim()); document.querySelectorAll('#liste-fstage > li[data-nom]').forEach((li) => { li.style.display = !v || li.dataset.nom.includes(v) ? '' : 'none'; }); }
     else if (t.form && t.form.id === 'form-stage' && ['debut', 'fin'].includes(t.name)) majJoursStage(t.form);
-    else if (t.id === 'mail-a' || t.id === 'mail-objet' || t.id === 'txt-stages') majLienMail();
+    else if (t.id === 'mail-a' || t.id === 'mail-objet' || t.id === 'txt-stages' || t.dataset.adr) majLienMail();
   });
   document.addEventListener('change', (ev) => {
     const t = ev.target;
     if (t.form && t.form.id === 'form-stage' && ['debut', 'fin', 'ouvres'].includes(t.name)) majJoursStage(t.form);
     else if (t.dataset.notesStage) { const s = C.stage(S, t.dataset.notesStage); if (s && !s.archive && s.notes !== t.value) { s.notes = t.value; sauver(); avis('Notes enregistrées'); } }
     else if (t.id === 'mail-a') { S.prefs.mailStages = t.value.trim(); sauver(); majLienMail(); }
+    else if (t.dataset.adr) { C.noterAdresse(S, t.dataset.adr, t.value); sauver(); majLienMail(); const l = Array.from(document.querySelectorAll('#feuille [data-adr]')), nb = $('#nb-adr'); if (nb) nb.textContent = '(' + l.filter((e) => e.value.trim()).length + ' sur ' + l.length + ')'; }
     else if (t.dataset.coche) {
       if (t.checked) ui.coches.add(t.dataset.coche); else ui.coches.delete(t.dataset.coche);
       const s = $('#feuille [data-q="insc"]'); if (s) $('#pied-insc').innerHTML = piedInscription(s.dataset.s);
