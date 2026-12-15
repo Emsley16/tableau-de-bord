@@ -1290,7 +1290,7 @@ with sync_playwright() as pw:
     verifier("Victime UA inconsciente : la gravité passe avant les lésions, sa plaie n'est pas citée ; accord au masculin",
              ambiance_g({"etat": ["victime inconsciente", "avec hémorragie active"], "categorie": "UA", "douleur": 8,
                          "autres_victimes": [{"categorie": "IMP", "sexe": "Femme", "age": 8}, {"categorie": "DCD", "sexe": "Homme", "age": 70}], "demande_codis": ["SMUR"]}) + [ph.evaluate(orange_g)],
-             [AG, "Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée",
+             [AG, "Bilan humain provisoire : 3 victimes, soit 1 UA, 1 impliquée et 1 décédée",
               "Première victime : homme de 30 ans, UA, inconscient, hémorragie active, douleur cotée 8 sur 10", "Deuxième victime : fille de 8 ans, impliquée",
               "Troisième victime : homme de 70 ans, décédé", 0])
     verifier("Douleur : dite à partir de 7, pas à 6",
@@ -1952,7 +1952,7 @@ with sync_playwright() as pw:
       renderXV();rendre();})()""")
     verifier("Saisie à la main : dans le message, les vivantes d'abord, de la plus grave à la moins grave, puis la victime décédée, quel que soit l'ordre de saisie",
              lignes_m(),
-             ["Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée", "Première victime : homme de 45 ans, UA, incarcéré, inconscient",
+             ["Bilan humain provisoire : 3 victimes, soit 1 UA, 1 impliquée et 1 décédée", "Première victime : homme de 45 ans, UA, incarcéré, inconscient",
               "Deuxième victime : fille de 14 ans, impliquée", "Troisième victime : homme de 70 ans, décédé"])
     crm = pm.evaluate("(()=>{S.msg='cr';const t=buildCodis();S.msg='ambiance';rendre();return t})()").split("\n")
     verifier("Compte rendu : les mêmes numéros de victime que dans l'ambiance",

@@ -1205,7 +1205,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.15c";
+const VERSION="2026.12.15d";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -3586,7 +3586,8 @@ function bilanHumain(){
 // Une seule catégorie : « 2 victimes UR ». Plusieurs : le total d'abord, puis sa répartition dans l'ordre
 // décédées, UA, UR, impliquées : « 3 victimes, soit 1 UA, 1 UR et 1 impliquée ».
 function bilanTxt(G){
-  const ordre=essai?{UA:0,UR:1,IMP:2,DCD:3}:{DCD:0,UA:1,UR:2,IMP:3},rg=g=>ordre[g.gravite]??4;
+  // même ordre que les lignes des victimes : les vivantes d'abord, de la plus grave à la moins grave, les décédées en dernier
+  const ordre={UA:0,UR:1,IMP:2,DCD:3},rg=g=>ordre[g.gravite]??4;
   G=G.slice().sort((a,b)=>rg(a)-rg(b));
   const cat=g=>{const pl=g.nb>1?"s":"";return g.gravite==="IMP"?"impliquée"+pl:g.gravite==="DCD"?"décédée"+pl:g.gravite||"";};
   // toujours le mot « victime » : 1 victime impliquée, 2 victimes UR, 1 victime décédée
