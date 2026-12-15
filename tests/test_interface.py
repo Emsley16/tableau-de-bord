@@ -603,7 +603,8 @@ with sync_playwright() as pw:
                         "Actions déjà réalisées (routier) = Sécurisation du site, Sécurisation du véhicule",
                         "Cinétique observée = Véhicule très déformé, Pas de ceinture"])
     verifier("Accident de la route dicté : collision et cinétique non dictées sont signalées, et resteront vides",
-             "Collision ou cinétique non dictée : la case reste vide et ne sera pas dite dans le message" in route[1], True)
+             [x in route[1] for x in ("Cinétique non dictée : à choisir avant de passer le message, il le signale entre crochets",
+                                     "Collision non dictée : la case reste vide et ne sera pas dite dans le message")], [True, True])
     pd.evaluate("dicReporter()")
     verifier("Report : le programme est passé en secours routier, les cases du routier sont remplies",
              pd.evaluate("[S.type,motif,one('titrec'),one('vsit'),multi('actR').join('+'),multi('actRf').join('+'),multi('recoR').join(''),one('ctxlieu'),multi('h_cin').join('+'),raw('vehicA'),raw('antag')]"),
@@ -611,15 +612,15 @@ with sync_playwright() as pw:
               "déformation importante du véhicule+absence de ceinture", "un véhicule léger", "un poids lourd"])
     pd.locator(".carte[data-e=ambiance]").click()
     amb = pd.input_value("#out")
-    verifier("Report : le message d'ambiance routier se construit sans ressaisie ; collision et cinétique non dictées n'y figurent pas",
+    verifier("Report : le message d'ambiance routier se construit sans ressaisie ; la collision non dictée n'y figure pas, la cinétique manquante se voit entre crochets",
              [x in amb for x in ("Je demande : SMUR et VSR", "sur la commune de Châteaubernard",
-                                 "un accident de la circulation hors agglomération mettant en cause un véhicule léger contre un poids lourd. La victime est incarcérée",
-                                 "Bilan humain provisoire : 1 victime UA", "Sécurisation du site et sécurisation du véhicule réalisées",
+                                 "un accident de la circulation hors agglomération mettant en cause un véhicule léger contre un poids lourd\n",
+                                 "Bilan humain provisoire : 1 victime, un homme de 40 ans, UA, incarcéré", "Sécurisation du site et sécurisation du véhicule réalisées",
                                  "Poursuivons reconnaissance", "Nous sommes en cours de prise en charge de la victime")]
-             + ["cinétique" in amb, "frontale" in amb, "\n\n" in amb, pd.evaluate("raw('collision')+'|'+raw('cinetique')")],
-             [True] * 7 + [False, False, False, "|"])
+             + [amb.split("\n")[2], "frontale" in amb, "\n\n" in amb, pd.evaluate("raw('collision')+'|'+raw('cinetique')")],
+             [True] * 7 + ["[Cinétique à préciser : faible, moyenne ou forte]", False, False, "|"])
     verifier("Contrôle du message : collision et cinétique manquantes sont rappelées",
-             [x in pd.locator("#wC").inner_text() for x in ("Collision non renseignée.", "Cinétique non renseignée")], [True, True])
+             [x in pd.locator("#wC").inner_text() for x in ("Collision non renseignée.", "Cinétique à choisir")], [True, True])
     pd.locator("#aHome").click()
     suite = pd.evaluate(lire, {"cases": {"accident_route": True, "fc": 120, "collision": "latérale", "cinetique": "moyenne"}, "doutes": [], "non_classe": []})
     verifier("Deuxième dictée, déjà en secours routier : la bascule n'est plus proposée, les nouvelles valeurs complètent",
@@ -1187,7 +1188,7 @@ with sync_playwright() as pw:
     verifier("À l'écrit : même règle, pas de crochets",
              pg.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()"),
              "Opération de secours sur la commune de COGNAC.\nSecours routier pour un accident de la circulation à forte cinétique mettant en cause un véhicule léger contre un véhicule lourd.\n"
-             "Bilan provisoire : 2 victimes, soit 1 UR et 1 impliquée.\nSur les lieux : forces de l'ordre.\nJe demande : SMUR, Chef de Groupe et VPA.")
+             "Bilan humain provisoire : 2 victimes, soit 1 UR et 1 impliquée.\nSur les lieux : forces de l'ordre.\nJe demande : SMUR, Chef de Groupe et VPA.")
     pg.evaluate("S.renf.ROUTIER=[NO_NEED];renderRenf();rendre()")
     verifier("Sans demande de renfort : la cinétique garde sa ligne après « Secours suffisants »",
              pg.input_value("#out").split("\n")[1:3], ["Secours suffisants", "Accident à forte cinétique"])
@@ -1231,17 +1232,17 @@ with sync_playwright() as pw:
              [[x for x in rh["l"] if x.startswith(("Demande", "Chef"))], rh["n"], ph.evaluate("one('cdgMode')"), '"chef_de_groupe"' in ph.evaluate("dicConsigne(dicCases())")],
              [["Demande au CODIS = Forces de l'ordre (FSI), Chef de Groupe, VSAV supplémentaire", "Chef de groupe demandé = Chef de groupe : pour action"], [], "action", True])
     ph.locator(".carte[data-e=ambiance]").click()
-    verifier("Ambiance radio à deux victimes : la nature, une ligne par victime (sexe, âge, catégorie), le bilan humain, l'action ; les lésions bénignes ne sont pas décrites",
+    verifier("Ambiance radio à deux victimes : la nature, le bilan humain, une ligne par victime (sexe, âge, catégorie), l'action ; les lésions bénignes ne sont pas décrites",
              ph.input_value("#out"),
              "CODIS 16 de VSAV 2 Cognac\nJe demande : Forces de l'ordre, Chef de Groupe pour action et VSAV supplémentaire\n"
              "Opération de secours sur la commune de Cognac à l'adresse indiquée\nNous sommes confrontés à un traumatisme\n"
-             "Première victime : homme de 30 ans, UR\nDeuxième victime : homme de 25 ans, UR\n"
-             "Bilan humain provisoire : 2 victimes UR\nEn cours de bilan")
+             "Bilan humain provisoire : 2 victimes UR\n"
+             "Première victime : homme de 30 ans, UR\nDeuxième victime : homme de 25 ans, UR\nEn cours de bilan")
     verifier("Ambiance écrite à deux victimes : même concision",
              ph.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()"),
              "Opération de secours sur la commune de COGNAC.\nSecours à 2 victimes pour un traumatisme, bilan et régulation en cours.\n"
-             "Première victime : homme de 30 ans, UR. Deuxième victime : homme de 25 ans, UR.\n"
-             "Bilan humain provisoire : 2 victimes UR.\nJe demande : Forces de l'ordre, Chef de Groupe pour action et VSAV supplémentaire.")
+             "Bilan humain provisoire : 2 victimes UR.\n"
+             "Première victime : homme de 30 ans, UR. Deuxième victime : homme de 25 ans, UR.\nJe demande : Forces de l'ordre, Chef de Groupe pour action et VSAV supplémentaire.")
     ph.locator("#aHome").click()
     ph.locator(".carte[data-e=cr]").click()
     verifier("Compte rendu : chaque victime reste décrite, comme avant",
@@ -1275,37 +1276,38 @@ with sync_playwright() as pw:
     AG = "Nous sommes confrontés à un traumatisme par agression"
     verifier("Deux victimes UR, rien de grave : la circonstance reste dans la nature, chaque victime a son sexe, son âge et sa catégorie, aucune lésion n'est citée",
              ambiance_g({"autres_victimes": [{"categorie": "UR", "sexe": "Homme", "age": 25, "constat": "une coupure à l'abdomen d'environ 5 cm"}], "demande_codis": ["Forces de l'ordre"]}),
-             [AG, "Première victime : homme de 30 ans, UR", "Deuxième victime : homme de 25 ans, UR", "Bilan humain provisoire : 2 victimes UR"])
+             [AG, "Bilan humain provisoire : 2 victimes UR", "Première victime : homme de 30 ans, UR", "Deuxième victime : homme de 25 ans, UR"])
     verifier("« Plaie grave » dictée : elle est dite sur la ligne de sa victime, et seulement elle",
              ambiance_g({"autres_victimes": [{"categorie": "UR", "sexe": "Femme", "age": 40, "constat": "une plaie grave de l'abdomen"}], "demande_codis": ["SMUR"]}) + [ph.evaluate(orange_g)],
-             [AG, "Première victime : homme de 30 ans, UR", "Deuxième victime : femme de 40 ans, UR, une plaie grave de l'abdomen", "Bilan humain provisoire : 2 victimes UR", 0])
+             [AG, "Bilan humain provisoire : 2 victimes UR", "Première victime : homme de 30 ans, UR", "Deuxième victime : femme de 40 ans, UR, une plaie grave de l'abdomen", 0])
     verifier("Victime classée UA sans autre élément : ce qu'elle présente explique sa gravité ; le bilan humain donne le total puis la répartition",
-             ambiance_g({"autres_victimes": [{"categorie": "UA", "constat": "une plaie de l'abdomen"}]})[2:],
-             ["Deuxième victime : UA, une plaie de l'abdomen", "Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR"])
+             ambiance_g({"autres_victimes": [{"categorie": "UA", "constat": "une plaie de l'abdomen"}]})[1::2],
+             ["Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR", "Deuxième victime : UA, une plaie de l'abdomen"])
     verifier("SMUR demandé pour des plaies non qualifiées de graves : elles ne sont pas citées, une ligne orange le signale sans rien bloquer",
-             [ambiance_g({"autres_victimes": [{"categorie": "UR", "constat": "une coupure à l'abdomen"}], "demande_codis": ["SMUR"]})[1:3], ph.evaluate(orange_g), ph.locator("#wGrav").inner_text()],
+             [ambiance_g({"autres_victimes": [{"categorie": "UR", "constat": "une coupure à l'abdomen"}], "demande_codis": ["SMUR"]})[2:4], ph.evaluate(orange_g), ph.locator("#wGrav").inner_text()],
              [["Première victime : homme de 30 ans, UR", "Deuxième victime : UR"], 1,
               "SMUR demandé sans élément de gravité dans le message. Cochez l'état d'une victime ou notez ce qu'elle présente."])
     verifier("Victime UA inconsciente : la gravité passe avant les lésions, sa plaie n'est pas citée ; accord au masculin",
              ambiance_g({"etat": ["victime inconsciente", "avec hémorragie active"], "categorie": "UA", "douleur": 8,
                          "autres_victimes": [{"categorie": "IMP", "sexe": "Femme", "age": 8}, {"categorie": "DCD", "sexe": "Homme", "age": 70}], "demande_codis": ["SMUR"]}) + [ph.evaluate(orange_g)],
-             [AG, "Première victime : homme de 30 ans, UA, inconscient, hémorragie active, douleur cotée 8 sur 10", "Deuxième victime : fille de 8 ans, impliquée",
-              "Troisième victime : homme de 70 ans, décédé", "Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée", 0])
+             [AG, "Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée",
+              "Première victime : homme de 30 ans, UA, inconscient, hémorragie active, douleur cotée 8 sur 10", "Deuxième victime : fille de 8 ans, impliquée",
+              "Troisième victime : homme de 70 ans, décédé", 0])
     verifier("Douleur : dite à partir de 7, pas à 6",
-             [ambiance_g({"douleur": 7, "autres_victimes": [{"categorie": "UR"}]})[1], ambiance_g({"douleur": 6, "autres_victimes": [{"categorie": "UR"}]})[1]],
+             [ambiance_g({"douleur": 7, "autres_victimes": [{"categorie": "UR"}]})[2], ambiance_g({"douleur": 6, "autres_victimes": [{"categorie": "UR"}]})[2]],
              ["Première victime : homme de 30 ans, UR, douleur cotée 7 sur 10", "Première victime : homme de 30 ans, UR"])
     verifier("Arrêt cardiaque : dit sur la ligne de la victime, alors qu'il ne figure pas au bilan humain",
              ambiance_g({"etat": ["en ACR"], "categorie": "UA", "constat": "", "sexe": "Femme", "autres_victimes": [{"categorie": "UR"}]})[1:],
-             ["Première victime : femme de 30 ans, UA, en ACR", "Deuxième victime : UR", "Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR"])
+             ["Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR", "Première victime : femme de 30 ans, UA, en ACR", "Deuxième victime : UR"])
     verifier("Victime UA d'un SMUR demandé : pas de ligne orange, la catégorie suffit à expliquer la demande",
-             [ambiance_g({"constat": "", "categorie": "UA", "autres_victimes": [{"categorie": "UR"}], "demande_codis": ["SMUR"]})[1], ph.evaluate(orange_g)],
+             [ambiance_g({"constat": "", "categorie": "UA", "autres_victimes": [{"categorie": "UR"}], "demande_codis": ["SMUR"]})[2], ph.evaluate(orange_g)],
              ["Première victime : homme de 30 ans, UA", 0])
     ambiance_g({"autres_victimes": [{"categorie": "UA", "sexe": "Homme", "age": 25, "constat": "une plaie de l'abdomen"}], "demande_codis": ["SMUR"]})
-    verifier("À l'écrit : les victimes suivent le secours, avant le bilan humain ; la demande et le reste du message ne changent pas",
+    verifier("À l'écrit : le bilan humain suit le secours, puis les victimes ; la demande et le reste du message ne changent pas",
              ph.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()"),
              "Opération de secours sur la commune de COGNAC.\nSecours à 2 victimes pour un traumatisme par agression.\n"
-             "Première victime : homme de 30 ans, UR. Deuxième victime : homme de 25 ans, UA, une plaie de l'abdomen.\n"
-             "Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR.\nJe demande : SMUR.")
+             "Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR.\n"
+             "Première victime : homme de 30 ans, UR. Deuxième victime : homme de 25 ans, UA, une plaie de l'abdomen.\nJe demande : SMUR.")
     ph.locator("#aHome").click()
     ph.locator(".carte[data-e=cr]").click()
     verifier("Compte rendu : le bilan humain y donne aussi le total puis la répartition",
@@ -1357,12 +1359,13 @@ with sync_playwright() as pw:
              ["Bibliothèque", ["Ambiance", "Complément", "Bilan SAMU", "Compte rendu"]])
     pb.locator(".acc-bib button").click()
     pb.wait_for_function("document.querySelectorAll('.fi').length>0")
-    verifier("Bibliothèque : huit fiches, chacune avec le numéro et la date de sa note",
-             [pb.locator(".brand b").inner_text(), pb.locator(".fi summary b").all_inner_texts(), pb.locator(".fi summary em").all_inner_texts()[:5]],
-             ["BIBLIOTHÈQUE", ["Ivresse publique manifeste", "Mineur ou personne sous tutelle", "Accident de la route, la nuit", "Personne sans abri",
+    verifier("Bibliothèque : onze fiches, chacune avec le numéro et la date de sa note",
+             [pb.locator(".brand b").inner_text(), pb.locator(".fi summary b").all_inner_texts(), [x for x in pb.locator(".fi summary em").all_inner_texts() if x.startswith("Consigne")][:5], pb.locator(".fi[data-f=srfeu] summary em").inner_text()],
+             ["BIBLIOTHÈQUE", ["Ivresse publique manifeste", "Mineur ou personne sous tutelle", "Accident de la route, la nuit", "Accident de la route : protection et balisage",
+                               "Secours routier : véhicule et sortie de la victime", "Feu de véhicule, électrique ou non", "Personne sans abri",
                                "Nombre de personnes dans le VSAV", "Victime de plus de 150 kg", "Troubles psychiatriques, soins sans consentement", "Victime perfusée"],
               ["Consigne 2026-19 · 8 décembre 2026", "Consigne CO SAP 05 · avril 2018", "Consigne 2023-61 · 15 mars 2023", "Consigne 2023-70 · 5 juin 2023",
-               "Consigne 2023-18 · 25 janvier 2023"]])
+               "Consigne 2023-18 · 25 janvier 2023"], "Secours routier : règles SDIS 16 et compléments nationaux · 15 décembre 2026"])
     verifier("Bibliothèque : l'écran tient dans la largeur du téléphone", pb.evaluate("document.documentElement.scrollWidth"), 390)
     verifier("Chaque fiche : ce qu'il faut faire sur le terrain, puis la note complète avec son âge",
              pb.evaluate("""NOTES.every(n=>n.faire.length>=2&&n.docs.length>=1)&&document.querySelectorAll('.fi h3').length>=16
@@ -1375,18 +1378,18 @@ with sync_playwright() as pw:
               pb.evaluate("NOTES.find(n=>n.id==='ipm').faire.length"), pb.evaluate("NOTES.filter(n=>!n.blocs).length")],
              [["Dans tous les cas", "Ensuite, selon sa décision", "Dix minutes après votre demande, si aucune FSI n'est sur place", "Si la personne est mineure"],
               ["Faites", "Transport", "Passez", "Restez"], True, 11, 0])
-    verifier("Les huit fiches sont rangées par situation : chaque situation a un titre et au moins une action, et chaque action est une phrase complète",
+    verifier("Les onze fiches sont rangées par situation : chaque situation a un titre et au moins une action, et chaque action est une phrase complète",
              pb.evaluate("""[NOTES.length,NOTES.every(n=>n.blocs.every(b=>b.t&&b.l.length>=1)),
                NOTES.flatMap(n=>n.blocs.flatMap(b=>b.l)).filter(x=>!/^[A-ZÉÀ]/.test(x)||!/[.»]$/.test(x)),
                [...document.querySelectorAll('.fi[data-f=sansabri] h4')].map(e=>e.textContent)]"""),
-             [8, True, [], ["Dans tous les cas", "Elle doit être transportée et l'accepte", "Elle refuse le transport alors qu'elle semble en danger",
+             [11, True, [], ["Dans tous les cas", "Elle doit être transportée et l'accepte", "Elle refuse le transport alors qu'elle semble en danger",
                             "Elle accepte un hébergement, sans maraude disponible", "Elle n'est pas mise à l'abri, par choix ou faute de place"]])
     verifier("Âge des notes : calculé à la date du jour ; une note sans date le dit",
              pb.evaluate("[bibDate('2026-12-08'),bibDate('2018-04'),bibDate('2023-12-10'),bibDate('')]"),
              ["8 décembre 2026 · moins d'un an", "avril 2018 · il y a 8 ans", "10 décembre 2023 · il y a 2 ans", "non datée"])
     verifier("Points douteux signalés en orange dans la fiche, sans rien bloquer",
              [pb.locator(".fi[data-f=sansabri] .fv").text_content()[:11], pb.locator(".fi[data-f=bariatrique] .fv").count(), pb.locator(".fi .fv").count()],
-             ["À vérifier.", 1, 2])
+             ["À vérifier.", 1, 5])
     pb.fill("#bibQ", "grimp")
     verifier("Recherche : un mot suffit, sans les accents", [pb.locator(".fi summary b").all_inner_texts(),
              pb.evaluate("(()=>{const q=document.getElementById('bibQ');q.value='ebriete';majBiblio();const a=document.querySelectorAll('.fi').length;q.value='tutelle ecole';majBiblio();const b=[...document.querySelectorAll('.fi summary b')].map(e=>e.textContent);q.value='';majBiblio();return [a,b]})()")],
@@ -1394,13 +1397,13 @@ with sync_playwright() as pw:
     verifier("Aucune note complète au départ : le programme n'en contient pas, elles s'ajoutent sur le téléphone",
              [pb.locator("#bibEtat .mini").inner_text(), pb.locator(".fi[data-f=sansabri] .fdoc button").text_content(),
               pb.evaluate("document.documentElement.outerHTML.includes('%PDF')")],
-             ["0 note complète sur 11 sur ce téléphone.", "Note complète : l'ajouter sur ce téléphone", False])
+             ["0 note complète sur 12 sur ce téléphone.", "Note complète : l'ajouter sur ce téléphone", False])
     pb.set_input_files("#bibFile", [str(note_sa), str(autre)])
     pb.wait_for_function("bibStock&&bibStock['2023-70']")
     verifier("Ajout de plusieurs fichiers : la note est reconnue à son nom, le fichier inconnu est signalé",
              [pb.evaluate("Object.keys(bibStock)"), pb.locator("#toast").inner_text(), pb.locator("#bibEtat .mini").inner_text(),
               pb.locator(".fi[data-f=sansabri] .fdoc button").inner_text(), pb.evaluate("document.querySelector('.fi[data-f=sansabri]').open")],
-             [["2023-70"], "1 note ajoutée · 1 fichier non reconnu : à ajouter depuis sa fiche", "1 note complète sur 11 sur ce téléphone.", "Lire la note complète", True])
+             [["2023-70"], "1 note ajoutée · 1 fichier non reconnu : à ajouter depuis sa fiche", "1 note complète sur 12 sur ce téléphone.", "Lire la note complète", True])
     pb.locator(".fi[data-f=sansabri] .fdoc button").click()
     pb.wait_for_function("document.querySelectorAll('#bibPages canvas').length===2", timeout=15000)
     pb.wait_for_timeout(300)
@@ -1432,7 +1435,7 @@ with sync_playwright() as pw:
     pb.wait_for_function("bibStock&&Object.keys(bibStock).length===2")
     verifier("Après rechargement : les notes ajoutées sont toujours sur le téléphone ; la recherche n'est pas une saisie de l'intervention",
              [pb.locator("#bibEtat .mini").inner_text(), "bibQ" in pb.evaluate("Object.keys(JSON.parse(localStorage.getItem('msgops.v1')).v)")],
-             ["2 notes complètes sur 11 sur ce téléphone.", False])
+             ["2 notes complètes sur 12 sur ce téléphone.", False])
     pb.evaluate("reinitialiser();rendre()")
     pb.evaluate("document.querySelector('[data-br=\"2023-70\"]').click()")
     pb.wait_for_function("bibStock&&!bibStock['2023-70']")
@@ -1674,6 +1677,200 @@ with sync_playwright() as pw:
              ["sk-ant-essai-123", "", "", 0, False])
     verifier("Photo : aucune erreur JavaScript", json.dumps(ec), "[]")
     pc.close()
+
+    # ── secours routier, version du 15 décembre : règles de la déclinaison SDIS 16 du guide national
+    ctxs = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    ps = ctxs.new_page()
+    es = []
+    ps.on("pageerror", lambda e: es.append(str(e)))
+    ps.clock.install(time="2026-12-15T10:00:00")
+    ps.goto(V2)
+    ps.wait_for_selector("#ngrid button", state="attached")
+    ps.locator("#typeSeg button[data-t=ROUTIER]").click()
+    ps.locator(".carte[data-e=ambiance]").click()
+    verifier("Dans le véhicule : accessible, incarcérée, éjectée ; « piégée » n'est plus proposée, la légende le dit",
+             [ps.locator("#vsit .chip").all_inner_texts(), "« Piégée » ne s'emploie plus." in ps.locator("#vsitBox .mini").inner_text()],
+             [["Incarcérée", "Accessible", "Éjectée", "Restée à bord", "Sortie seule"], True])
+    verifier("Axes : les sens de la RN 141 et de la RN 10 tels que le SDIS 16 les nomme, et le choix de la voie",
+             [ps.locator("#axeBox .pk button").all_inner_texts(), ps.locator("#voieR .chip").all_inner_texts()],
+             [["RN 141, sens Saintes – Limoges", "RN 141, sens Limoges – Saintes", "RN 10, sens Bordeaux – Poitiers", "RN 10, sens Poitiers – Bordeaux"],
+              ["Voie lente (droite)", "Voie rapide (gauche)"]])
+    verifier("Contexte : « chaussées séparées » remplace « voie rapide », réservé à la voie de gauche",
+             ps.locator("#ctxlieu .chip").all_inner_texts(),
+             ["Voie publique", "En agglomération", "Hors agglomération", "Chaussées séparées", "Intersection", "Giratoire", "Parking", "Voie privée"])
+    verifier("Collision : choc arrière, retournement et carambolage s'ajoutent ; la cinétique a sa rubrique, avec ses trois critères",
+             [ps.evaluate("[...document.querySelectorAll('#collision option')].map(o=>o.textContent)"),
+              ps.locator("#cinC .chip").all_inner_texts() == ["Faible\ncarrosserie", "Moyenne\n+ airbag déclenché", "Forte\n+ cellule de survie"]],
+             [["Collision : à choisir", "Frontale", "Latérale", "Fronto-latérale", "Arrière", "Contre un obstacle fixe", "En sortie de route", "Retournement (tonneau)",
+               "Carambolage (3 véhicules ou plus)", "Contre un piéton", "Contre un deux-roues", "Chute seul, sans tiers (deux-roues)", "Perte de contrôle seul, sans tiers"], True])
+    verifier("Énergie : le gaz et l'hydrogène s'ajoutent à l'électrique et à l'hybride",
+             ps.locator("#energ .chip").all_inner_texts(), ["Électrique", "Hybride", "Gaz (GPL, GNV)", "Hydrogène"])
+    # cinétique : verrou sans blocage
+    ps.fill("#commune", "Cognac")
+    ps.evaluate("document.querySelector('#vehicA').value='un véhicule léger';S.renf.ROUTIER=['SMUR'];renderRenf();rendre()")
+    verifier("Cinétique non choisie : la rubrique est rouge, hors de la section repliable Accident, et le message le montre entre crochets après la demande",
+             [ps.evaluate("document.querySelector('#cinBox').classList.contains('manque')"), visible(ps, "#cinManque"),
+              ps.evaluate("!document.querySelector('#cinBox').closest('details')&&document.querySelector('#cinBox').nextElementSibling.id"), ps.input_value("#out").split("\n")[1:3],
+              ps.evaluate("[...document.querySelectorAll('#wC .w.rd')].map(e=>e.textContent)")],
+             [True, True, "vsitBox", ["Je demande : SMUR", "[Cinétique à préciser : faible, moyenne ou forte]"],
+              ["Cinétique à choisir : faible, moyenne ou forte. Elle fait comprendre l'urgence à l'opérateur."]])
+    verifier("Cinétique non choisie, à l'écrit : le manque est à la place où elle se dit ; rien n'est bloqué, le message se copie",
+             [ps.evaluate("(()=>{S.sup='ecrit';const t=buildCodis();S.sup='radio';rendre();return t})()").split("\n")[1], ps.locator("#out").is_enabled()],
+             ["Secours routier pour un accident de la circulation [cinétique à préciser : faible, moyenne ou forte] mettant en cause un véhicule léger.", True])
+    ps.locator("#cinC .chip", has_text="Forte").click()
+    verifier("Un appui sur « Forte » : la rubrique n'est plus rouge, la cinétique suit la demande, l'alerte disparaît",
+             [ps.evaluate("document.querySelector('#cinBox').classList.contains('manque')"), ps.evaluate("raw('cinetique')"), ps.input_value("#out").split("\n")[1],
+              ps.locator("#wC .w.rd").count()],
+             [False, "forte", "Je demande : SMUR, pour un accident à forte cinétique", 0])
+    ps.locator("#cinC .chip", has_text="Forte").click()
+    ps.reload()
+    ps.wait_for_selector("#ngrid button", state="attached")
+    ps.locator(".carte[data-e=ambiance]").click()
+    verifier("Un second appui retire le choix ; après rechargement la rubrique est de nouveau rouge et visible, section Accident repliée ou non",
+             [ps.evaluate("raw('cinetique')"), ps.evaluate("document.querySelector('#cinBox').classList.contains('manque')"), visible(ps, "#cinC")], ["", True, True])
+    ps.locator("#cinC .chip", has_text="Moyenne").click()
+    ps.reload()
+    ps.wait_for_selector("#ngrid button", state="attached")
+    ps.locator(".carte[data-e=ambiance]").click()
+    verifier("Le choix est gardé après rechargement", [ps.evaluate("raw('cinetique')"), ps.evaluate("document.querySelector('#cinC .chip[aria-pressed=true]').dataset.cin")], ["moyenne", "moyenne"])
+    # une seule victime
+    ps.locator("#axeBox .pk button", has_text="RN 141, sens Limoges – Saintes").click()
+    ps.locator("#voieR .chip", has_text="Voie rapide").click()
+    ps.fill("#hautR", "de Jarnac")
+    ps.locator("#etat .chip[data-v=UA]").click()
+    ps.locator("#vsit .chip", has_text="Incarcérée").click()
+    ps.evaluate("""(()=>{document.querySelector('#vehicA').value='un véhicule léger';document.querySelector('#antag').value='un poids lourd';
+      document.querySelector('#collision').value='frontale';document.querySelector('#cinetique').value='forte';
+      S.renf.ROUTIER=['SMUR','VSR'];renderRenf();document.querySelector('#actR .chip[data-v=pec]').click();rendre();})()""")
+    radio = lambda: ps.evaluate("(()=>{S.sup='radio';S.msg='ambiance';rendre();return buildCodis()})()").split("\n")
+    ecrit = lambda: ps.evaluate("(()=>{S.sup='ecrit';S.msg='ambiance';const t=buildCodis();S.sup='radio';rendre();return t})()").split("\n")
+    verifier("Lieu : le sens puis la voie puis le repère",
+             radio()[2], "Opération de secours sur la commune de Cognac à l'adresse : RN 141, sens Limoges – Saintes, voie rapide, à la hauteur de Jarnac")
+    verifier("Une victime dont on ne sait encore rien : la catégorie et la situation, sans phrase à part",
+             radio()[3:5], ["Nous sommes confrontés à un accident de la circulation mettant en cause un véhicule léger dans une collision frontale contre un poids lourd",
+                            "Bilan humain provisoire : 1 victime UA, incarcérée"])
+    ps.fill("#age", "40")
+    verifier("Une victime dont on connaît l'âge", radio()[4], "Bilan humain provisoire : 1 victime de 40 ans, UA, incarcérée")
+    ps.locator("#sxSeg button[data-s=Homme]").click()
+    ps.locator("#aggrav .chip", has_text="Inconsciente").click()
+    ps.fill("#aggravlib", "une plaie du cuir chevelu")
+    verifier("Une victime : sexe, âge, état, situation et gravité, accordés ; la plaie bénigne n'est pas citée",
+             [radio()[4], ecrit()[2]],
+             ["Bilan humain provisoire : 1 victime, un homme de 40 ans, UA, incarcéré, inconscient",
+              "Bilan humain provisoire : une victime de sexe masculin, âgée de 40 ans, UA, incarcérée, inconsciente."])
+    # plusieurs victimes : une ligne chacune
+    ps.locator("#addxv").click()
+    ps.locator("#addxv").click()
+    ps.locator("#addxv").click()
+    verifier("Fiche d'une autre victime : la liste « Dans le véhicule » et le constat grave remplacent la case « Incarcérée »",
+             [ps.evaluate("[...document.querySelectorAll('#xv .rc:first-child select[data-xk=sit] option')].map(o=>o.textContent)"),
+              ps.locator("#xv input[type=checkbox]").count(), ps.locator("#xv input[data-xk=pb]").count()],
+             [["Dans le véhicule", "Incarcérée", "Accessible", "Éjectée", "Restée à bord", "Sortie seule"], 0, 3])
+    ps.evaluate("""(()=>{const f=(i,k,v)=>{const e=document.querySelector('#xv [data-xi="'+i+'"][data-xk="'+k+'"]');e.value=v;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));};
+      f(0,'sexe','féminin');f(0,'age','35');f(0,'etat','UR');f(0,'sit','accessible');
+      f(1,'sexe','masculin');f(1,'age','8');f(1,'etat','IMP');f(1,'sit','sortie seule');
+      f(2,'sexe','');f(2,'etat','UA');f(2,'sit','éjectée');f(2,'pb','inconsciente');rendre();})()""")
+    verifier("Plusieurs victimes, à la radio : le total, sa répartition, puis une ligne par victime avec sexe, âge, état et situation",
+             "\n".join(radio()[4:9]),
+             "Bilan humain provisoire : 4 victimes, soit 2 UA, 1 UR et 1 impliquée\n"
+             "Première victime : homme de 40 ans, UA, incarcéré, inconscient\n"
+             "Deuxième victime : femme de 35 ans, UR, accessible\n"
+             "Troisième victime : garçon de 8 ans, impliqué, sorti seul\n"
+             "Quatrième victime : UA, éjectée, inconsciente")
+    verifier("Plusieurs victimes, à l'écrit : les mêmes lignes ; la situation n'est plus une phrase à part",
+             ["\n".join(ecrit()[2:7]), ecrit()[1]],
+             ["Bilan humain provisoire : 4 victimes, soit 2 UA, 1 UR et 1 impliquée.\nPremière victime : homme de 40 ans, UA, incarcéré, inconscient.\n"
+              "Deuxième victime : femme de 35 ans, UR, accessible.\nTroisième victime : garçon de 8 ans, impliqué, sorti seul.\nQuatrième victime : UA, éjectée, inconsciente.",
+              "Secours routier pour un accident de la circulation à forte cinétique mettant en cause un véhicule léger dans une collision frontale contre un poids lourd."])
+    verifier("L'écran tient dans la largeur du téléphone avec quatre victimes", ps.evaluate("document.documentElement.scrollWidth"), 390)
+    ps.evaluate("S.rX.forEach(b=>{b.sexe='';b.age='';b.sit='';b.pb='';});document.querySelector('#sxSeg button[data-s=Homme]').click();document.querySelector('#age').value='';"
+                "document.querySelector('#aggravlib').value='';[...document.querySelectorAll('#vsit .chip,#aggrav .chip')].filter(c=>c.getAttribute('aria-pressed')==='true').forEach(c=>c.click());rendre()")
+    verifier("Rien de connu sur les victimes : le bilan chiffré seul, sans lignes vides",
+             [x for x in radio() if "ictime" in x], ["Bilan humain provisoire : 4 victimes, soit 2 UA, 1 UR et 1 impliquée", "Nous sommes en cours de prise en charge des victimes"])
+    ps.evaluate("S.rX=[{sexe:'féminin',age:'60',etat:'UR',inc:true,vecteur:'',ch:''}];renderXV();rendre()")
+    verifier("Fiche enregistrée avant le 15 décembre avec la case « Incarcérée » : la victime reste incarcérée",
+             [ps.evaluate("document.querySelector('#xv select[data-xk=sit]').value"), radio()[6]], ["incarcérée", "Deuxième victime : femme de 60 ans, UR, incarcérée"])
+    # collisions et énergie dans la phrase
+    ps.evaluate("document.querySelector('#vehicA').value='quatre véhicules légers';document.querySelector('#collision').value='carambolage';document.querySelector('#antag').value='';"
+                "[...document.querySelectorAll('#energ .chip')][3].click();rendre()")
+    verifier("Carambolage et énergie : dits dans la phrase de l'accident",
+             radio()[3], "Nous sommes confrontés à un accident de la circulation mettant en cause quatre véhicules légers à hydrogène dans un carambolage")
+    ps.evaluate("document.querySelector('#vehicA').value='un véhicule léger';document.querySelector('#collision').value='arrière';document.querySelector('#antag').value='un poids lourd';"
+                "[...document.querySelectorAll('#energ .chip')][0].click();[...document.querySelectorAll('#ctxlieu .chip')][3].click();rendre()")
+    verifier("Choc arrière sur chaussées séparées, véhicule électrique",
+             radio()[3], "Nous sommes confrontés à un accident de la circulation sur une route à chaussées séparées mettant en cause un véhicule léger électrique dans une collision arrière contre un poids lourd")
+    rap_s = "[...document.querySelectorAll('#wC .w.note')].map(e=>e.textContent.replace(/\\s*Fiche$/,''))"
+    verifier("Rappels bleus de l'ambiance : le balisage sur chaussées séparées, la fiche d'aide à la décision pour l'énergie",
+             ps.evaluate(rap_s),
+             ["Chaussées séparées : biseau, 4 cônes au minimum. RN 10 et RN 141 : voie lente à droite, voie rapide à gauche.",
+              "Véhicule électrique : lisez la FAD (Rescue Code sur le TIE). Désincarcération : marquez l'énergie sur le véhicule."])
+    ps.locator("#wC .w.note [data-fiche=srbalisage]").click()
+    ps.wait_for_function("(()=>{const f=document.querySelector('.fi[data-f=srbalisage]');return f&&f.open})()")
+    verifier("Le rappel ouvre la fiche « protection et balisage », rangée par situation",
+             ps.evaluate("[...document.querySelectorAll('.fi[data-f=srbalisage] h4')].map(e=>e.textContent)"),
+             ["En arrivant", "Baliser", "Sur la chaussée", "Placer les engins, dans le sens de la circulation", "Dans vos messages, sur la RN 10 et la RN 141", "Avant de repartir"])
+    verifier("Fiche « véhicule et sortie de la victime » : l'ordre du secours routier, puis chaque geste",
+             [ps.evaluate("[...document.querySelectorAll('.fi[data-f=srvehicule] h4')].map(e=>e.textContent)"),
+              ps.evaluate("[...document.querySelectorAll('.fi[data-f=srvehicule] h4+ol')][0].children.length")],
+             [["Dans l'ordre", "Sécuriser le véhicule : les 5 « i »", "Caler avant d'entrer", "Airbags", "Couper l'électricité", "Marquer le véhicule", "Pare-brise", "Sortir la victime"], 5])
+    verifier("Fiche « feu de véhicule » : le logigramme en sept étapes, le message imposé, le point à clarifier en orange",
+             [ps.evaluate("[...document.querySelectorAll('.fi[data-f=srfeu] h4')].map(e=>e.textContent)"),
+              ps.evaluate("[...document.querySelectorAll('.fi[data-f=srfeu] h4+ol')][1].children.length"),
+              "« Énergie du véhicule identifiée. Dépanneur et FSI informés du risque de ré-ignition. »" in ps.locator(".fi[data-f=srfeu]").text_content(),
+              ps.locator(".fi[data-f=srfeu] .fv").text_content()[:44]],
+             [["Tout feu de véhicule", "Quand l'attaque ne se justifie pas", "Véhicule électrique : le logigramme SDIS 16", "Pendant l'extinction d'un véhicule électrique",
+               "Interdit sur le pack batterie", "Après l'extinction", "Véhicule au gaz", "En tunnel"], 7, True, "À vérifier. Le logigramme prévoit aussi une "])
+    ps.fill("#bibQ", "biseau")
+    verifier("Recherche « biseau » : la fiche du balisage", ps.locator(".fi summary b").all_inner_texts(), ["Accident de la route : protection et balisage"])
+    ps.fill("#bibQ", "")
+    synth = dos / "Secours routier — règles SDIS 16 et compléments nationaux.pdf"
+    synth.write_bytes(pdf_essai(2))
+    ps.set_input_files("#bibFile", str(synth))
+    ps.wait_for_function("bibStock&&bibStock['sr-2026']")
+    verifier("La synthèse ajoutée une fois sert aux trois fiches et ne compte que pour une note",
+             [ps.locator(".fi .fdoc button", has_text="Lire la note complète").count(), ps.locator("#bibEtat .mini").inner_text()],
+             [3, "1 note complète sur 12 sur ce téléphone."])
+    ps.locator("#aHome").click()
+    # compte rendu
+    ps.evaluate("S.rX=[{sexe:'féminin',age:'35',etat:'UR',sit:'éjectée',pb:'',vecteur:'VSAV 2',ch:'CH Cognac'}];renderXV();"
+                "document.querySelector('#vsit .chip').click();document.querySelector('#age').value='40';rendre()")
+    ps.locator(".carte[data-e=cr]").click()
+    ps.evaluate("[...document.querySelectorAll('#rFin .chip')].filter((c,i)=>i===0||i===3).forEach(c=>c.click());"
+                "[...document.querySelectorAll('#finInter .chip')][0].click();rendre()")
+    crr = ps.evaluate("(()=>{S.sup='radio';S.msg='cr';rendre();return buildCodis()})()").split("\n")
+    cre = ps.evaluate("(()=>{S.sup='ecrit';S.msg='cr';const t=buildCodis();S.sup='radio';rendre();return t})()")
+    verifier("Compte rendu radio : les situations comptées, plus de « , : » devant le devenir manquant",
+             [crr[2].split(". ")[-1], crr[3]],
+             ["1 victime incarcérée et 1 victime éjectée", "La première victime, âgée de 40 ans, UA : devenir à préciser"])
+    verifier("Compte rendu : l'état du site et le message imposé après un feu sont dits à la radio comme à l'écrit",
+             [[x for x in crr if x.startswith(("Site", "Énergie"))],
+              "Site laissé à la responsabilité des forces de l'ordre. Énergie du véhicule identifiée. Dépanneur et FSI informés du risque de ré-ignition." in cre],
+             [["Site laissé à la responsabilité des forces de l'ordre", "Énergie du véhicule identifiée. Dépanneur et FSI informés du risque de ré-ignition"], True])
+    verifier("Message de ré-ignition coché : le rappel bleu disparaît", ps.evaluate(rap_s), [])
+    ps.evaluate("[...document.querySelectorAll('#rFin .chip')][3].click();rendre()")
+    verifier("Véhicule électrique, message non coché : rappel bleu au compte rendu, sans rien bloquer",
+             ps.evaluate(rap_s), ["Véhicule électrique : après un feu, informez le dépanneur et les FSI du risque de ré-ignition, puis cochez-le dans « État du site au départ »."])
+    ps.locator("#aHome").click()
+    # dictée
+    ps.evaluate("reinitialiser();rendre()")
+    rs = ps.evaluate(dictee_v, {"cases": {"accident_route": True, "nature": "Accident de la route", "commune": "Cognac", "vehicule": "un véhicule léger", "categorie": "UR",
+                                          "dans_vehicule": "piégée", "voie": "voie lente", "collision": "carambolage", "energie": "au gaz",
+                                          "autres_victimes": [{"categorie": "UA", "sexe": "homme", "age": 30, "dans_vehicule": "éjecté", "constat": "inconscient"},
+                                                              {"categorie": "UR", "sexe": "femme", "age": 50, "incarceree": True}]}})
+    verifier("Dictée : « piégée » est rangée en « accessible », la voie, le carambolage et l'énergie sont rangés, chaque autre victime garde sa situation",
+             [[x for x in rs["l"] if x.startswith(("Dans", "Voie", "Collision", "Énergie", "Autres"))], rs["non"],
+              ps.evaluate("[one('vsit'),one('voieR'),raw('collision'),one('energ'),S.rX.map(b=>[b.etat,b.sit,b.pb,b.inc].join('/')).join(' ')]")],
+             [["Autres victimes = deuxième victime : homme, 30 ans, UA, éjectée, inconscient ; troisième victime : femme, 50 ans, UR, incarcérée",
+               "Collision = carambolage", "Dans le véhicule = Accessible", "Voie de circulation = Voie lente (droite)", "Énergie du véhicule = Gaz (GPL, GNV)"], [],
+              ["accessible", "voie lente", "carambolage", "au gaz", "UA/éjectée/inconscient/false UR/incarcérée//true"]])
+    verifier("Consigne de dictée : les trois catégories de victimes, la voie et le carambolage sont demandés",
+             [x in ps.evaluate("dicConsigne(dicCases())") for x in ('"voie"', "« piégée » ne s'emploie plus", "« carambolage »", "numéro de place")], [True] * 4)
+    verifier("Lexique : les nouveaux termes du secours routier",
+             ps.evaluate("LEX_CODIS[1][1].map(x=>x[0])"),
+             ["Cinétique", "Transmission des victimes", "IMP — impliqué", "Victime accessible", "Victime incarcérée", "Victime éjectée", "Carambolage",
+              "Voie lente, voie rapide", "Sortie de la victime", "Je fais", "Énergie du véhicule"])
+    verifier("Secours routier : aucune erreur JavaScript", json.dumps(es), "[]")
+    ps.close()
     nav.close()
 
 print()

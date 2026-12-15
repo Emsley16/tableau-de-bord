@@ -399,6 +399,10 @@ body.essai #notesBox{display:none!important}
 #ventrePt[hidden]{display:none}
 .chip.c3{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border-radius:10px;padding:7px 7px;width:calc(33.333% - 4px);white-space:normal;height:auto}
 .chip.c3 b{font-size:12.5px;font-weight:600}
+.cinL{display:flex;flex-wrap:wrap;gap:6px}
+#cinBox.manque{border:1.5px solid var(--red);background:var(--red-s);border-radius:12px;padding:10px}
+#cinManque{font-style:normal;color:var(--red);font-weight:800;margin-left:6px}
+#cinBox:not(.manque) #cinManque{display:none}
 .chip.c3 small{font-size:10.5px;opacity:.75;line-height:1.2}
 body.essai #ventreBtn,body.essai #ventreBox{display:none!important}
 #teteC{margin-top:6px}
@@ -539,7 +543,8 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
     <div class="chips cod" id="adrind" data-multi style="margin-top:8px"><button class="chip" data-v="1" aria-pressed="false">Adresse indiquée au départ</button></div>
     <input type="text" id="adresse" placeholder="12 rue des Vignes" style="margin-top:8px">
     <div id="axeBox" hidden>
-      <div class="pk" data-pour="adresse"><button type="button" data-pv="RN 141, sens Angoulême-Saintes">RN 141, sens Angoulême-Saintes</button><button type="button" data-pv="RN 141, sens Saintes-Angoulême">RN 141, sens Saintes-Angoulême</button></div>
+      <div class="pk" data-pour="adresse"><button type="button" data-pv="RN 141, sens Saintes – Limoges">RN 141, sens Saintes – Limoges</button><button type="button" data-pv="RN 141, sens Limoges – Saintes">RN 141, sens Limoges – Saintes</button><button type="button" data-pv="RN 10, sens Bordeaux – Poitiers">RN 10, sens Bordeaux – Poitiers</button><button type="button" data-pv="RN 10, sens Poitiers – Bordeaux">RN 10, sens Poitiers – Bordeaux</button></div>
+      <div class="chips" id="voieR" data-one style="margin-top:8px"><button class="chip" data-v="voie lente" aria-pressed="false">Voie lente (droite)</button><button class="chip" data-v="voie rapide" aria-pressed="false">Voie rapide (gauche)</button></div>
       <input type="text" id="hautR" placeholder="À la hauteur… du PR 12, de Jarnac" style="margin-top:8px"></div>
     <span class="mini" id="geoinfo">L'adresse saisie est reprise dans le compte rendu écrit. Décocher « adresse indiquée » si la victime n'est pas à l'adresse transmise : elle est alors annoncée dans tous les messages. La géolocalisation donne la position du téléphone : vérifier avant d'énoncer.</span></div>
 
@@ -547,16 +552,18 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
     <div class="chips" id="ctxlieu" data-one></div>
     <input type="text" id="ctxdet" placeholder="Précision : 2e étage sans ascenseur…" style="margin-top:8px"></div>
 
+  <div class="f" id="cinBox" hidden><span class="gl">Cinétique <em id="cinManque">à choisir</em></span>
+    <div class="cinL" id="cinC"><button type="button" class="chip c3" data-cin="faible" aria-pressed="false"><b>Faible</b><small>carrosserie</small></button><button type="button" class="chip c3" data-cin="moyenne" aria-pressed="false"><b>Moyenne</b><small>+ airbag déclenché</small></button><button type="button" class="chip c3" data-cin="forte" aria-pressed="false"><b>Forte</b><small>+ cellule de survie</small></button></div></div>
   <div class="f" id="vsitBox" hidden><span class="gl">Dans le véhicule</span>
-    <div class="chips" id="vsit" data-one><button class="chip" data-v="incarcérée" aria-pressed="false">Incarcérée</button><button class="chip" data-v="piégée" aria-pressed="false">Piégée</button><button class="chip" data-v="restée à bord" aria-pressed="false">Restée à bord</button><button class="chip" data-v="sortie seule" aria-pressed="false">Sortie seule</button></div>
-    <span class="mini">Incarcérée : coincée par la tôle, à désincarcérer. Piégée : ne peut pas sortir, sans être coincée. Restée à bord : pourrait sortir, mais ne l'a pas fait.</span></div>
+    <div class="chips" id="vsit" data-one><button class="chip" data-v="incarcérée" aria-pressed="false">Incarcérée</button><button class="chip" data-v="accessible" aria-pressed="false">Accessible</button><button class="chip" data-v="éjectée" aria-pressed="false">Éjectée</button><button class="chip" data-v="restée à bord" aria-pressed="false">Restée à bord</button><button class="chip" data-v="sortie seule" aria-pressed="false">Sortie seule</button></div>
+    <span class="mini">Incarcérée : comprimée par la déformation du véhicule, à désincarcérer. Accessible : ne peut pas s'extraire seule (traumatisme, défaillance). Éjectée : projetée hors du véhicule, critère de gravité. Restée à bord : pourrait sortir, mais ne l'a pas fait. « Piégée » ne s'emploie plus.</span></div>
   <div class="f"><span class="gl">État de la victime</span>
     <div class="chips" id="aggrav" data-multi></div>
     <input type="text" id="aggravlib" placeholder="Autre constat : une plaie du cuir chevelu…" style="margin-top:8px"></div>
 </div></div>
 
 <details class="sec" id="sR" hidden>
-  <summary><span class="num c">R</span><span class="st"><b>Accident</b><em>Véhicule, collision, cinétique, chargement</em></span><span class="chev">▼</span></summary>
+  <summary><span class="num c">R</span><span class="st"><b>Accident</b><em>Véhicule, énergie, collision</em></span><span class="chev">▼</span></summary>
   <div class="bd cod">
     <div class="f"><label for="vehicA">Véhicule mis en cause</label>
       <input type="text" id="vehicA" placeholder="un véhicule léger"></div>
@@ -565,9 +572,10 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
       <div class="vgrid" id="vgrid"></div></div>
     <div class="f"><span class="gl">Énergie du véhicule</span>
       <div class="chips" id="energ" data-one></div>
-      <span class="mini">Aucune sélection = thermique (non annoncé).</span></div>
-    <div class="f"><span class="gl">Collision et cinétique</span>
-      <div class="g2"><select id="collision"></select><select id="cinetique"></select></div></div>
+      <span class="mini">Aucune sélection = essence ou gazole (non annoncé).</span></div>
+    <div class="f"><span class="gl">Collision</span>
+      <select id="collision"></select><select id="cinetique" hidden></select>
+      <span class="mini">Carambolage : à partir de 3 véhicules accidentés.</span></div>
     <div class="f"><label for="antag">Antagoniste (collision contre un autre véhicule)</label>
       <input type="text" id="antag" placeholder="un poids lourd"></div>
     <div class="f"><span class="gl">Chargement</span>
@@ -1196,7 +1204,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.11b";
+const VERSION="2026.12.15a";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -1230,7 +1238,7 @@ const RENFORTS=[
   NO_NEED,
   "SMUR","Forces de l'ordre","Chef de Groupe","Élu",
   "Équipe SMP","Équipe USARD","Équipe Nautique","Équipe GSA","Équipe RCH","Équipe cynotechnie",
-  "ENEDIS","GRDF","CIL (chef d'incident local)",
+  "ENEDIS","GRDF","CIL (chef d'incident local)","Service des routes",
   "VSAV supplémentaire","VPA","VSR","FPT","VTU"
 ];
 const QUALIF=[
@@ -1256,7 +1264,7 @@ const CTX_SAP=[["Domicile","à son domicile"],["Voie publique","sur la voie publ
   ["EHPAD","en EHPAD"],["Établ. de soins","en établissement de soins"],["ERP","dans un établissement recevant du public"],
   ["Sport","en milieu sportif"],["Milieu naturel","en milieu naturel"]];
 const CTX_R=[["Voie publique","sur la voie publique"],["En agglomération","en agglomération"],["Hors agglomération","hors agglomération"],
-  ["Voie rapide","sur voie rapide"],["Intersection","à une intersection"],["Giratoire","dans un giratoire"],
+  ["Chaussées séparées","sur une route à chaussées séparées"],["Intersection","à une intersection"],["Giratoire","dans un giratoire"],
   ["Parking","sur un parking"],["Voie privée","sur une voie privée"]];
 // Compte rendu écrit : ce qui était en place à notre arrivée
 const GESTES_S=[["RCP · témoin","RCP en cours par un témoin"],["RCP · famille","RCP en cours par la famille"],
@@ -1302,14 +1310,19 @@ const DEVENIRS=[["Transportée","transport"],["Laissée sur place","lsp"],["Refu
 const MEDECINS=[["Médecin du SMUR","smur"],["Médecin traitant","traitant"],["Autre médecin","autre"]];
 const CORPS=[["La famille","la famille"],["Les forces de l'ordre (FSI)","les forces de l'ordre"],["L'élu sur les lieux","l'élu sur les lieux"]];
 // Compte rendu routier : état du site au départ des secours
+const REIGNITION="Énergie du véhicule identifiée. Dépanneur et FSI informés du risque de ré-ignition";
 const FIN_ROUTE=[
   ["Site laissé aux forces de l'ordre (FSI)","Site laissé à la responsabilité des forces de l'ordre"],
   ["Véhicule pris en charge par un dépanneur","Véhicule pris en charge par un dépanneur"],
-  ["Circulation rétablie","Circulation rétablie"]
+  ["Circulation rétablie","Circulation rétablie"],
+  // message imposé par le commentaire 26 de la déclinaison SDIS 16, après un feu de véhicule
+  ["Dépanneur et FSI informés du risque de ré-ignition",REIGNITION]
 ];
 const COLLISIONS=[
-  {v:"frontale",antag:true},{v:"latérale",antag:true},{v:"fronto-latérale",antag:true},
+  {v:"frontale",antag:true},{v:"latérale",antag:true},{v:"fronto-latérale",antag:true},{v:"arrière",antag:true},
   {v:"contre un obstacle fixe",antag:false},{v:"en sortie de route",antag:false},
+  {v:"retournement",l:"Retournement (tonneau)",t:"après un retournement",antag:false},
+  {v:"carambolage",l:"Carambolage (3 véhicules ou plus)",t:"dans un carambolage",antag:false},
   {v:"contre un piéton",antag:false},{v:"contre un deux-roues",antag:false},
   {v:"chute seul",l:"Chute seul, sans tiers (deux-roues)",t:"ayant chuté seul, sans tiers impliqué",antag:false},
   {v:"perte de contrôle seul",l:"Perte de contrôle seul, sans tiers",t:"seul après une perte de contrôle, sans tiers impliqué",antag:false}
@@ -1354,8 +1367,14 @@ const LEX_CODIS=[
  ["Cinétique","Faible : carrosserie. Moyenne : + airbag déclenché. Forte : + cellule de survie atteinte.","Indice de gravité indépendant de l'état apparent de la victime."],
  ["Transmission des victimes","Sexe, âge, état.","Jamais la numérotation par emplacement dans le véhicule."],
  ["IMP — impliqué","Non blessé physiquement mais exposé au risque ; prise en charge possible, notamment médico-psychologique.",""],
+ ["Victime accessible","Pourrait sortir du véhicule mais ne peut pas s'extraire seule, à cause d'un traumatisme ou d'une défaillance.","La victime « piégée » ne s'emploie plus."],
+ ["Victime incarcérée","La déformation du véhicule la comprime : il faut des outils de désincarcération.","Définition indépendante de la gravité."],
+ ["Victime éjectée","Projetée hors du véhicule par le choc.","Critère de gravité."],
+ ["Carambolage","À partir de 3 véhicules accidentés.",""],
+ ["Voie lente, voie rapide","Sur la RN 10 et la RN 141 : voie de droite « voie lente », voie de gauche « voie rapide ».","Sens RN 141 : Saintes – Limoges ou Limoges – Saintes. Sens RN 10 : Bordeaux – Poitiers ou Poitiers – Bordeaux."],
+ ["Sortie de la victime","Dégagement d'urgence : danger réel, vital, imminent, non contrôlable. Extraction rapide : le délai prime. Extraction améliorée : les meilleures conditions possibles.",""],
  ["Je fais","Sécurisation du site, sécurisation du véhicule, prise en charge, désincarcération.",""],
- ["Énergie électrique ou hybride","À annoncer dans le message : risque de ré-ignition.","Dépanneur et forces de sécurité intérieure à informer."]]]
+ ["Énergie du véhicule","À annoncer quand elle n'est ni essence ni gazole : électrique, hybride, gaz, hydrogène.","Après un feu : « Énergie du véhicule identifiée. Dépanneur et FSI informés du risque de ré-ignition. »"]]]
 ];
 const MOTIFS={
 malaise:{nom:"Malaise",sous:"avec ou sans perte de connaissance",
@@ -2923,7 +2942,7 @@ function dicCases(){
     txt("nature_libre","Nature précisée","natlib","la nature en quelques mots, sans article, quand aucune valeur de \"nature\" ne convient : « brûlure », « piqûre de guêpe », « intoxication au monoxyde de carbone »"),
     txt("nature_precision","Précision de la nature","natprec","complément de \"nature\", s'il est dit : « d'une échelle, d'environ 3 mètres »"),
     une("categorie","Catégorie de la victime","etat","IMP = impliquée, UR = urgence relative, UA = urgence absolue, DCD = décédée"),
-    {k:"autres_victimes",l:"Autres victimes",t:"vics",d:"toutes les victimes en plus de la première, quel que soit le véhicule ou l'endroit où elles se trouvent. Liste d'objets, un par victime : {\"categorie\":\"IMP\" | \"UR\" | \"UA\" | \"DCD\",\"sexe\":\"Homme\" ou \"Femme\",\"age\":nombre,\"incarceree\":true,\"constat\":\"ce qu'elle présente\"} ; \"categorie\" est obligatoire, le reste seulement si c'est dit"},
+    {k:"autres_victimes",l:"Autres victimes",t:"vics",d:"toutes les victimes en plus de la première, quel que soit le véhicule ou l'endroit où elles se trouvent. Liste d'objets, un par victime : {\"categorie\":\"IMP\" | \"UR\" | \"UA\" | \"DCD\",\"sexe\":\"Homme\" ou \"Femme\",\"age\":nombre,\"dans_vehicule\":\"incarcérée\" | \"accessible\" | \"éjectée\" | \"restée à bord\" | \"sortie seule\" (accident de la route),\"constat\":\"ce qu'elle présente\"} ; \"categorie\" est obligatoire, le reste seulement si c'est dit"},
     plus("etat","État de la victime","aggrav"),
     txt("constat","Constat","aggravlib","ce que présente la victime, avec son article : « une brûlure sur le dos de la main gauche », « une déformation du poignet droit »"),
     txt("commune","Commune","commune"),
@@ -2939,7 +2958,8 @@ function dicCases(){
     txt("antagoniste","Antagoniste","antag","accident de la route : ce contre quoi il y a eu collision, « un poids lourd »"),
     {k:"collision",l:"Collision",t:"sel",id:"collision",v:[...$("#collision").options].map(o=>o.value).filter(Boolean),d:"accident de la route"},
     {k:"cinetique",l:"Cinétique",t:"sel",id:"cinetique",v:[...$("#cinetique").options].map(o=>o.value).filter(Boolean),d:"accident de la route"},
-    une("dans_vehicule","Dans le véhicule","vsit","accident de la route"),
+    une("dans_vehicule","Dans le véhicule","vsit","accident de la route ; « piégée » ne s'emploie plus : « accessible »"),
+    une("voie","Voie de circulation","voieR","accident de la route sur une route à chaussées séparées : « voie lente » à droite, « voie rapide » à gauche"),
     une("energie","Énergie du véhicule","energ"),
     plus("reconnaissance","Reconnaissance (routier)","recoR","accident de la route"),
     plus("actions_route_en_cours","Actions en cours (routier)","actR","accident de la route"),
@@ -3001,6 +3021,9 @@ function dicChamps(m,routier){
   const t=S.type;S.type=routier?"ROUTIER":"SAP";
   try{return MOTIFS[m].hist.map(filtreRoute).filter(Boolean);}finally{S.type=t;}
 }
+// Situation d'une victime dans le véhicule, telle qu'elle est dictée : « piégée », qui ne s'emploie plus, vaut « accessible »
+const dicSit=x=>{const t=String(x.dans_vehicule||x.situation||"").trim().toLowerCase().replace(/^piégée?$/,"accessible").replace(/^(incarcéré|éjecté|resté à bord|sorti seul)$/,m=>({"incarcéré":"incarcérée","éjecté":"éjectée","resté à bord":"restée à bord","sorti seul":"sortie seule"})[m]);
+  return SITS.some(s=>s[0]===t)?t:(x.incarceree===true||/^(true|oui|vrai|1)$/i.test(String(x.incarceree==null?"":x.incarceree).trim()))?"incarcérée":"";};
 const dicRoute=cases=>S.type==="ROUTIER"||!!cases&&(cases.accident_route===true||/^(true|oui|vrai|1)$/i.test(String(cases.accident_route==null?"":cases.accident_route).trim())
   ||String(cases.nature||"").trim().toLowerCase()==="accident de la route");
 const dicValsChamp=f=>(f.v||[]).map(v=>Array.isArray(v)?v[1]:v).filter(v=>v&&v.indexOf("__")!==0);
@@ -3041,7 +3064,7 @@ function dicConsigne(C){
   "- Pas de diagnostic : des signes et des faits, avec les mots du sapeur-pompier.\n"+
   "- Ne recopie aucun nom de personne ; s'il en dicte un, ignore-le.\n"+
   "- Une tension dictée « 14/8 », « 14 8 » ou « 14 sur 8 » vaut 140 et 80.\n"+
-  "- Un accident de la route se signale par \"accident_route\" à true et \"nature\" à « Accident de la route » ; remplis alors aussi les cases marquées « accident de la route » : véhicule, antagoniste, collision, cinétique, situation de la victime dans le véhicule, actions.\n"+
+  "- Un accident de la route se signale par \"accident_route\" à true et \"nature\" à « Accident de la route » ; remplis alors aussi les cases marquées « accident de la route » : véhicule, antagoniste, collision, cinétique, situation de la victime dans le véhicule, actions. Une victime projetée hors du véhicule est « éjectée ». À partir de trois véhicules accidentés, la collision est « carambolage ». Ne note jamais le numéro de place d'une victime dans le véhicule.\n"+
   "- Plusieurs victimes : la première dictée va dans \"sexe\", \"age\" et \"categorie\" ; chacune des autres est un objet de \"autres_victimes\". Compte-les : trois victimes dictées donnent la première dans ses cases et deux objets dans \"autres_victimes\". Une catégorie dite pour une victime (« une UR », « un impliqué ») suffit à la compter.\n"+
   "- \"nature\" ou \"nature_libre\" dit ce qui est constaté, et \"constat\" ne le répète pas. Une lésion unique va dans \"nature_libre\" avec sa localisation (« brûlure du dos de la main gauche ») ; \"constat\" ne sert qu'à ce que la victime présente en plus.\n"+
   "- Une agression, une rixe, une arme, un danger encore présent : c'est ce qui explique la demande de renforts, dis-le dans la nature. Avec la nature « Traumatisme », mets-le dans \"nature_precision\" (« par agression », « par arme blanche », « au cours d'une rixe ») ; sans tuile qui convienne, dans \"nature_libre\".\n"+
@@ -3079,8 +3102,8 @@ function dicLire(rep,C,dit){
   // accident de la route dicté : le programme propose de passer en secours routier ; sinon il reste comme il est
   const rt=dicRoute(cases),bascule=rt&&S.type!=="ROUTIER";
   cases.accident_route=bascule?true:null;
-  if(rt&&((cases.collision==null&&!raw("collision"))||(cases.cinetique==null&&!raw("cinetique"))))
-    doutes.push("Collision ou cinétique non dictée : la case reste vide et ne sera pas dite dans le message");
+  if(rt&&cases.cinetique==null&&!raw("cinetique"))doutes.push("Cinétique non dictée : à choisir avant de passer le message, il le signale entre crochets");
+  if(rt&&cases.collision==null&&!raw("collision"))doutes.push("Collision non dictée : la case reste vide et ne sera pas dite dans le message");
   C=C.map(c=>c.k==="lieu"?Object.assign({},c,{v:(rt?CTX_R:CTX_SAP).map(x=>x[1])}):c);
   C.forEach(c=>{
     const v=cases[c.k];if(v==null||v===""||(Array.isArray(v)&&!v.length))return;
@@ -3095,7 +3118,7 @@ function dicLire(rep,C,dit){
       it.v=t;it.aff=t;
     }else if(c.t==="one"||c.t==="sexe"||c.t==="nature"||c.t==="sel"){
       // « VSAV2 » ou « vsav n° 2 » valent « VSAV 2 »
-      const x=canon(c.k==="engin"?String(v).replace(/n[°o]\s*/i,"").replace(/([a-z])\s*(\d)/i,"$1 $2"):v,c.v);if(!x)return rejet(c,v,"valeur non prévue");
+      const x=canon(c.k==="engin"?String(v).replace(/n[°o]\s*/i,"").replace(/([a-z])\s*(\d)/i,"$1 $2"):c.k==="dans_vehicule"?String(v).replace(/^\s*piégée?\s*$/i,"accessible"):v,c.v);if(!x)return rejet(c,v,"valeur non prévue");
       it.v=x;it.aff=c.t==="one"?dicLib(c.g,x):x;
     }else if(c.t==="multi"){
       const bons=[];liste(v).forEach(y=>{const x=canon(y,c.v);if(x){if(!bons.includes(x))bons.push(x);}else rejet(c,y,"valeur non prévue");});
@@ -3134,12 +3157,12 @@ function dicLire(rep,C,dit){
         if(!cat)return rejet(c,x,"catégorie non dictée (impliquée, UR, UA, décédée)");
         const sx=SEXES[String(x.sexe||"").trim().toLowerCase()]||"",a=x.age==null||x.age===""?null:nb(x.age);
         l.push({sexe:sx==="Femme"?"féminin":sx==="Homme"?"masculin":"",age:a!==null&&a>=0&&a<=120?String(Math.round(a)):"",etat:cat,
-          inc:x.incarceree===true||/^(true|oui|vrai|1)$/i.test(String(x.incarceree==null?"":x.incarceree).trim()),pb:String(x.constat||"").trim().replace(/[.\s]+$/,"").slice(0,120)});
+          inc:dicSit(x)==="incarcérée",sit:dicSit(x),pb:String(x.constat||"").trim().replace(/[.\s]+$/,"").slice(0,120)});
       });
       if(!l.length)return;
       it.v=l.slice(0,12);
       it.aff=it.v.map((x,i)=>ordinale(i+2)+" victime : "+[x.sexe==="féminin"?"femme":x.sexe==="masculin"?"homme":"",x.age?x.age+" ans":"",ETATS_R[x.etat],
-        x.inc?"incarcérée":"",x.pb].filter(Boolean).join(", ")).join(" ; ");
+        x.sit,x.pb].filter(Boolean).join(", ")).join(" ; ");
     }else if(c.t==="pbs"){
       const l=(Array.isArray(v)?v:[v]).map(x=>typeof x==="object"&&x?{p:String(x.constate||x.probleme||"").trim(),a:String(x.fait||x.action||"").trim()}:{p:String(x).trim(),a:""}).filter(x=>x.p||x.a);
       if(!l.length)return;it.v=l;it.aff=l.map(x=>x.p+(x.a?" → "+x.a:"")).join(" ; ");
@@ -3227,10 +3250,10 @@ function dicPoser(it){
       if(i>=0){const b=arr[i];pris.add(i);
         if(!b.sexe&&x.sexe){b.sexe=x.sexe;n++;}
         if(!b.age&&x.age){b.age=x.age;n++;}
-        if(rt&&x.inc&&!b.inc){b.inc=true;n++;}
-        if(!rt&&x.pb&&!b.pb){b.pb=x.pb;n++;}
+        if(rt&&x.sit&&!sitX(b)){b.sit=x.sit;b.inc=x.sit==="incarcérée";n++;}
+        if(x.pb&&!b.pb){b.pb=x.pb;n++;}
         return;}
-      arr.push(rt?{sexe:x.sexe,age:x.age,etat:x.etat,inc:x.inc,vecteur:"",ch:""}:{nb:1,qualif:"",gravite:x.etat,sexe:x.sexe,age:x.age,pb:x.pb});
+      arr.push(rt?{sexe:x.sexe,age:x.age,etat:x.etat,inc:x.inc,sit:x.sit||"",pb:x.pb||"",vecteur:"",ch:""}:{nb:1,qualif:"",gravite:x.etat,sexe:x.sexe,age:x.age,pb:x.pb});
       pris.add(arr.length-1);n++;
     });
     renderXV();return n>0;}
@@ -3310,8 +3333,9 @@ function lieuSamu(){
 // Compte rendu : l'adresse saisie est toujours reprise.
 // L'adresse, complétée en routier par « à la hauteur de… » (un repère ou une commune)
 function adresseTxt(){
-  const a=raw("adresse"),h=S.type==="ROUTIER"?raw("hautR").trim().replace(/^à la hauteur\s*/i,"").replace(/[.\s]+$/,""):"";
-  return a+(a&&h?", à la hauteur "+h:"");
+  const rt=S.type==="ROUTIER",a=raw("adresse"),h=rt?raw("hautR").trim().replace(/^à la hauteur\s*/i,"").replace(/[.\s]+$/,""):"";
+  const v=rt&&!essai?one("voieR"):"";   // RN 10 et RN 141 : « voie lente » à droite, « voie rapide » à gauche
+  return a+(a&&v?", "+v:"")+(a&&h?", à la hauteur "+h:"");
 }
 function lieuCodis(){
   const com=(raw("commune")||"[commune]").toUpperCase();
@@ -3329,7 +3353,7 @@ function buildCodisForms(){
   $("#actS").outerHTML=chipsHTML("actS",ACTIONS.map(a=>[a.l,a.v]),"multi");
   $("#actR").outerHTML=chipsHTML("actR",ACTIONS_R.map(a=>[a.l,a.id]),"multi");
   $("#actRf").outerHTML=chipsHTML("actRf",ACTIONS_R.map(a=>[a.l,a.id]),"multi");
-  $("#energ").outerHTML=chipsHTML("energ",[["Électrique","électrique"],["Hybride","hybride"]],"one");
+  $("#energ").outerHTML=chipsHTML("energ",[["Électrique","électrique"],["Hybride","hybride"],["Gaz (GPL, GNV)","au gaz"],["Hydrogène","à hydrogène"]],"one");
   $("#charg").outerHTML=chipsHTML("charg",[["Chargement intact","intact"],["Chargement endommagé","endommage"]],"one");
   $("#chargRisk").outerHTML=chipsHTML("chargRisk",[["Risques particuliers liés au chargement","1"]],"multi");
   $("#chargRisk").style.marginTop="6px";
@@ -3367,7 +3391,7 @@ function buildContexte(){
   $("#gestesLbl").textContent=r?"À notre arrivée, situation constatée":"À notre arrivée, gestes déjà en cours";
   $("#gestes").placeholder=r?"Position des véhicules, victimes sorties ou non":"Qui faisait quoi avant notre arrivée";
   $("#gestesChips").innerHTML=(r?GESTES_R:GESTES_S).map(g=>'<button class="chip" data-g="'+esc(g[1])+'" aria-pressed="false">'+g[0]+'</button>').join("");
-  $("#xvHint").textContent=r?"Une fiche par victime : sexe, âge, catégorie, transport.":"Nombre et catégorie. Comptées dans le bilan humain : impliqué, UR, UA, décédé.";
+  $("#xvHint").textContent=r?"Une fiche par victime : sexe, âge, catégorie, transport. Jamais son numéro de place dans le véhicule.":"Nombre et catégorie. Comptées dans le bilan humain : impliqué, UR, UA, décédé.";
 }
 function gestesListe(){return raw("gestes").split(/\.\s*/).map(x=>x.trim()).filter(Boolean);}
 function buildEtat(){
@@ -3417,7 +3441,8 @@ function renderXV(){
       '<select data-xi="'+i+'" data-xk="etat">'+eopt(b.etat)+'</select></div>'+
       '<div class="rg2"><input type="text" data-xi="'+i+'" data-xk="vecteur" value="'+esc(b.vecteur)+'" placeholder="Vecteur (CR)">'+
       '<input type="text" data-xi="'+i+'" data-xk="ch" value="'+esc(b.ch)+'" placeholder="Destination (CR)"></div>'+
-      '<label class="ck"><input type="checkbox" data-xi="'+i+'" data-xk="inc"'+(b.inc?" checked":"")+'> Incarcérée</label></div>').join("");
+      '<div class="rg2"><select data-xi="'+i+'" data-xk="sit" aria-label="Dans le véhicule">'+[["","Dans le véhicule"]].concat(SITS).map(g=>'<option value="'+g[0]+'"'+(g[0]===sitX(b)?" selected":"")+'>'+g[1]+'</option>').join("")+'</select>'+
+      '<input type="text" data-xi="'+i+'" data-xk="pb" value="'+esc(b.pb||"")+'" placeholder="Constat grave" aria-label="Ce que la victime présente de grave"></div></div>').join("");
   }
 }
 // Écran Fin : vecteur et destination de chaque groupe d'autres victimes (secours à personne)
@@ -3443,6 +3468,7 @@ function majXV(e){
   const t=e.target,i=t.dataset.xi,k=t.dataset.xk;if(i===undefined||!k)return;
   const arr=S.type==="SAP"?S.sapX:S.rX;if(!arr[+i])return;
   arr[+i][k]=t.type==="checkbox"?t.checked:t.value;
+  if(k==="sit")arr[+i].inc=t.value==="incarcérée";
 }
 
 function applyType(t,defauts){
@@ -3546,12 +3572,16 @@ function bilanEcritSAP(){
   return S.sapX.length?"Bilan humain "+(S.msg==="cr"?"définitif":"provisoire")+" : "+bilanHumain()+".":"";
 }
 // Routier : un ACR constaté s'annonce à part, hors bilan humain
+// Situation d'une autre victime : la liste « Dans le véhicule » ; les fiches d'avant le 15/12/2026 n'avaient que la case « incarcérée »
+const sitX=b=>b.sit!==undefined?b.sit:b.inc?"incarcérée":"";
 function acrRoutier(){return multi("aggrav").includes("en ACR")?"Une victime en ACR":"";}
 function victimesR(){
   const sx=raw("sexe")==="Femme"?"féminin":raw("sexe")==="Homme"?"masculin":"";
-  const p={sexe:sx,age:val("age")?ageTxt():"",etat:one("etat"),inc:one("vsit")==="incarcérée"||multi("aggrav").includes("victime incarcérée"),
+  const inc1=one("vsit")==="incarcérée"||multi("aggrav").includes("victime incarcérée");
+  const p={sexe:sx,age:val("age")?ageTxt():"",etat:one("etat"),inc:inc1,sit:one("vsit")||(inc1?"incarcérée":""),
     acr:multi("aggrav").includes("en ACR"),vecteur:raw("vect"),ch:raw("dest"),fem:sx==="féminin"};
-  return[p].concat(S.rX.map(b=>({sexe:b.sexe,age:b.age,etat:b.etat,inc:!!b.inc,vecteur:b.vecteur,ch:b.ch,fem:b.sexe==="féminin"})));
+  return[p].concat(S.rX.map(b=>{const sit=sitX(b);
+    return{sexe:b.sexe,age:b.age,etat:b.etat,inc:sit==="incarcérée",sit,pb:b.pb||"",vecteur:b.vecteur,ch:b.ch,fem:b.sexe==="féminin"};}));
 }
 const ETATS_R={UA:"UA",UR:"UR",IMP:"impliquée",DCD:"décédée"};
 // Une victime routière, rédigée : sexe, âge, état, puis transport au compte rendu
@@ -3581,7 +3611,7 @@ function devenirR(){
     if(a)d.push("âgée de "+a);
     if(ETATS_R[v.etat])d.push(ETATS_R[v.etat]);
     const t=transportTxt(v.vecteur,v.ch,true);
-    return(n>1?"La "+ordinale(i+1)+" victime":"La victime")+(d.length?", "+d.join(", ")+",":"")+(t?" est "+t:" : devenir à préciser");
+    return(n>1?"La "+ordinale(i+1)+" victime":"La victime")+(d.length?", "+d.join(", ")+(t||essai?",":""):"")+(t?" est "+t:" : devenir à préciser");
   });
 }
 function bilanRList(){
@@ -3730,7 +3760,7 @@ function buildRadioSAP(){
   const suite=fin?fin.concat(clos?[FIN_RADIO]:[]):clos?[FIN_RADIO]:[cap(f.join(", "))||(essai?"[action]":"")];
   // La demande appartient au message d'ambiance ; le compte rendu dit qui était sur les lieux
   return[codisTete(),S.msg==="cr"?"":demandeRadio(),lieuRadio(),
-    S.sapX.length?"Nous sommes confrontés à "+desc.replace(/[.\s]+$/,"")+(ambianceCourte()&&victimesCourtes().length?"\n"+victimesCourtes().join("\n"):"")+"\nBilan humain "+prov+" : "+bilanSAPRadio()
+    S.sapX.length?"Nous sommes confrontés à "+desc.replace(/[.\s]+$/,"")+"\nBilan humain "+prov+" : "+bilanSAPRadio()+(ambianceCourte()&&victimesCourtes().length?"\n"+victimesCourtes().join("\n"):"")
                  :"Nous sommes confrontés à "+desc+" ; bilan humain "+prov+" : "+bilanSAPRadio(),
     surLieuxTxt()].concat(suite).filter(Boolean).join("\n");
 }
@@ -3756,14 +3786,19 @@ function buildRadioR(){
   const amb=S.msg!=="cr",sit=situationTxt();
   // la cinétique suit la demande dans la même phrase : « Je demande : SMUR et VPA, pour un accident à forte cinétique »
   const dem=demandeRadio(),cinL=cinetiqueLigne();
-  const tete=!amb?[]:!essai&&cinL&&/^Je demande/.test(dem)?[dem+", pour un a"+cinL.slice(1)]:[dem].concat(cinL||[]);
+  const tete=!amb?[]:!essai&&cinL&&/^Je demande/.test(dem)?[dem+", pour un a"+cinL.slice(1)]:[dem].concat(cinL||(essai?[]:"[C"+CIN_MANQUE.slice(2)));
+  // ambiance : la situation dans le véhicule et l'ACR sont dits sur la ligne de la victime concernée
+  const parVictime=amb&&!essai;
   const L=[codisTete()].concat(tete,[lieuRadio(),
-    "Nous sommes confrontés à "+accidentTxt(amb)+(sit?". "+sit:"")]);
-  if(acrRoutier())L.push(acrRoutier());
+    "Nous sommes confrontés à "+accidentTxt(amb)+(sit&&!parVictime?". "+sit:"")]);
+  if(acrRoutier()&&!parVictime)L.push(acrRoutier());
   if(ch)L.push(ch);
   if(S.msg==="cr")devenirR().forEach(x=>L.push(x));
-  L.push("Bilan humain "+prov+" : "+bilanRAmbRadio());
+  if(parVictime)bilanRLignes(false).forEach(x=>L.push(x));
+  else L.push("Bilan humain "+prov+" : "+bilanRAmbRadio());
   if(surLieuxTxt())L.push(surLieuxTxt());
+  // état du site au départ : dit à la radio comme dans le compte rendu écrit
+  if(S.msg==="cr"&&!essai)FIN_ROUTE.filter(x=>multi("rFin").includes(x[1])).forEach(x=>L.push(x[1]));
   // Encore du travail : ce qui est réalisé, puis ce qui est en cours ; intervention terminée : on l'annonce
   if(S.msg==="cr"&&one("finInter")==="fin")L.push(FIN_RADIO);else actionsRLignes().forEach(x=>L.push(x));
   return L.join("\n");
@@ -3782,7 +3817,7 @@ function analyseRadio(){
     const col=COLLISIONS.find(c=>c.v===raw("collision"));
     if(col&&col.antag&&!raw("antag"))W.push(["am","Collision "+col.v+" : préciser l'antagoniste."]);
     if(!col)W.push(["am","Collision non renseignée."]);
-    if(!raw("cinetique"))W.push(["am","Cinétique non renseignée : elle fait comprendre l'urgence à l'opérateur."]);
+    if(!raw("cinetique"))W.push(essai?["am","Cinétique non renseignée : elle fait comprendre l'urgence à l'opérateur."]:["rd","<b>Cinétique à choisir</b> : faible, moyenne ou forte. Elle fait comprendre l'urgence à l'opérateur."]);
     if(!raw("vehicA"))W.push(["am","Véhicule mis en cause non renseigné."]);
     if(!multi("actR").length)W.push(["am","<b>Aucune action dans le « je fais ».</b>"]);
     if(S.msg==="cr"&&V.some(v=>!(v.age||"").trim()))W.push(["am","Âge manquant sur une victime : sexe, âge, état attendus."]);
@@ -3847,7 +3882,7 @@ function buildAmbSAP(){
     const nat=titrePropre(),lieu=[one("ctxlieu"),raw("ctxdet")].filter(Boolean).join(", ");
     return[lieuCodis(),
       "Secours à "+nbVictimesSAP()+" victimes"+(nat?" pour "+articuler(nat):"")+(lieu?", "+lieu:"")+(actionsAmb().length?", "+actionsAmb().join(", "):"")+".",
-      victimesCourtes().length?victimesCourtes().join(". ")+".":"",bilanEcritSAP(),surLieuxEcrit(),demandeLine()].filter(Boolean).join("\n");
+      bilanEcritSAP(),victimesCourtes().length?victimesCourtes().join(". ")+".":"",surLieuxEcrit(),demandeLine()].filter(Boolean).join("\n");
   }
   return[lieuCodis(),
     ["Secours à "+descSAP()+(actionsAmb().length?", "+actionsAmb().join(", "):essai?", [action en cours]":"")+"."].concat(autresDecrites(true)).join(" "),
@@ -4012,16 +4047,58 @@ function accidentTxt(sansCin){
   // Une collision ou une cinétique non renseignée n'est pas dite.
   const colTxt=!col?(ant?(essai?"dans une collision contre ":"contre ")+ant:""):col.antag?"dans une collision "+col.v+(ant?" contre "+ant:""):col.t?col.t:col.v;
   const ctx=one("ctxlieu"),det=raw("ctxdet");
-  const tete=sansCin||!cin?"":" à "+cin+" cinétique";
+  const tete=sansCin?"":cin?" à "+cin+" cinétique":essai?"":" "+CIN_MANQUE;
   return"un accident de la circulation"+tete+(ctx?(tete?", "+ctx+", ":" "+ctx+" "):" ")+"mettant en cause "+veh+(colTxt?" "+colTxt:"")+(det?", "+lc(det):"");
 }
 function cinetiqueLigne(){return raw("cinetique")?"Accident à "+raw("cinetique")+" cinétique":"";}
+// Verrou sans blocage : tant que la cinétique n'est pas choisie, le message le montre là où elle se dit
+const CIN_MANQUE="[cinétique à préciser : faible, moyenne ou forte]";
 // ── 2. dans le véhicule : une information à part de la catégorie
-const SITUATIONS={"incarcérée":"incarcérée","piégée":"piégée","restée à bord":"restée à bord, ni incarcérée ni piégée","sortie seule":"sortie seule du véhicule"};
+// Trois catégories de victimes dans la déclinaison SDIS 16 : accessible, incarcérée, éjectée. « Piégée » ne s'emploie plus.
+const SITS=[["incarcérée","Incarcérée"],["accessible","Accessible"],["éjectée","Éjectée"],["restée à bord","Restée à bord"],["sortie seule","Sortie seule"]];
+const SITUATIONS={"incarcérée":"incarcérée","accessible":"accessible","éjectée":"éjectée du véhicule","restée à bord":"restée à bord du véhicule","sortie seule":"sortie seule du véhicule"};
 function situationTxt(){
-  const V=victimesR(),n=V.length,inc=V.filter(v=>v.inc).length,sit=one("vsit");
-  if(n===1)return SITUATIONS[sit]?"La victime est "+SITUATIONS[sit]:inc?"La victime est incarcérée":"";
-  return inc?inc+" victime"+(inc>1?"s":"")+" incarcérée"+(inc>1?"s":""):"";
+  const V=victimesR(),n=V.length,sit=one("vsit");
+  const nb=k=>{const c=V.filter(v=>v.sit===k).length;return c?c+" victime"+(c>1?"s":"")+" "+k+(c>1?"s":""):"";};
+  if(n===1)return SITUATIONS[sit]?"La victime est "+SITUATIONS[sit]:V[0].inc?"La victime est incarcérée":"";
+  return liste([nb("incarcérée"),nb("éjectée")].filter(Boolean));
+}
+/* Ambiance routier : le bilan humain dit, pour chaque victime, le sexe, l'âge et l'état (commentaire 12 de la déclinaison
+   SDIS 16), jamais sa place dans le véhicule. S'y ajoutent sa situation dans le véhicule et ce qui est grave. */
+function victimesRCourtes(){
+  const g1=(graviteVictimes().find(v=>v.rang===1)||{e:[]}).e;
+  const net=t=>{t=(t||"").trim().replace(/^pr[ée]sent(e|ant)\s+/i,"").replace(/[.\s]+$/,"");return t.charAt(0).toLowerCase()+t.slice(1);};
+  const masc=t=>t.replace(/incarcérée/g,"incarcéré").replace(/éjectée/g,"éjecté").replace(/restée/g,"resté").replace(/sortie seule/g,"sorti seul")
+    .replace(/inconsciente/g,"inconscient").replace(/impliquée/g,"impliqué").replace(/décédée/g,"décédé");
+  return victimesR().map((v,i)=>{
+    let a=(v.age||"").trim();
+    if(a&&/\d/.test(a)&&!/an|mois/i.test(a))a+=" ans";
+    if(a==="1 ans")a="1 an";
+    const enfant=/mois/i.test(a)||(parseInt(a)>0&&parseInt(a)<15),fem=v.sexe==="féminin",homme=v.sexe==="masculin";
+    const nom=!v.sexe?"":enfant?(fem?"fille":"garçon"):(fem?"femme":"homme");
+    const pb=net(v.pb),grave=i===0?g1:pb&&(v.etat==="UA"||MOT_GRAVE.test(pb)||/inconscien|ACR|arrêt card|hémorrag|détresse/i.test(pb))?[pb]:[];
+    // plusF : accordé avec « victime » ; plus : accordé avec « homme », « garçon »
+    const plusF=[v.sit||""].concat(grave).filter(Boolean),cat=ETATS_R[v.etat]||"";
+    return{nom,age:a,fem,cat:homme?masc(cat):cat,catF:cat,plusF,plus:homme?plusF.map(masc):plusF};
+  });
+}
+// « Bilan humain provisoire : 3 victimes, soit 1 UA, 1 UR et 1 impliquée », puis une ligne par victime.
+// Une seule victime : « 1 victime, un homme de 40 ans, UA, incarcéré » ; à l'écrit, la tournure du compte rendu.
+function bilanRLignes(ecrit){
+  const V=victimesRCourtes(),n=V.length,tete="Bilan humain "+(S.msg==="cr"?"définitif":"provisoire")+" : ";
+  const virg=l=>l.filter(Boolean).map(x=>", "+x).join("");
+  if(n===1){
+    const v=V[0];
+    if(ecrit&&(v.nom||v.age))return[tete+victimeRTxt(victimesR()[0],false)+virg(v.plusF)];
+    if(v.nom)return[tete+"1 victime, "+(v.fem?"une ":"un ")+v.nom+(v.age?" de "+v.age:"")+virg([v.cat].concat(v.plus))];
+    if(v.age)return[tete+"1 victime de "+v.age+virg([v.catF].concat(v.plusF))];
+    return[tete+"1 victime"+(v.catF?" "+v.catF:"")+virg(v.plusF)];
+  }
+  const L=[tete+bilanHumainR()];
+  if(V.some(v=>v.nom||v.age||v.plusF.length))V.forEach((v,i)=>{
+    const d=[(v.nom||(v.age?"victime":""))+(v.age?" de "+v.age:"")].concat(v.nom?[v.cat].concat(v.plus):[v.catF].concat(v.plusF)).filter(Boolean);
+    if(d.length)L.push(cap(ordinale(i+1))+" victime : "+d.join(", "));});
+  return L;
 }
 // Bilan humain routier : les quatre catégories, comme en secours à personne
 function bilanHumainR(){
@@ -4062,9 +4139,9 @@ function buildAmbR(){
   const d=actionsRDetail(),acts=d.enc;
   const faits=d.fait.length?cap(liste(d.fait))+" réalisée"+(d.fait.length>1?"s":"")+".":"";
   return[lieuCodis(),
-    "Secours routier pour "+accidentTxt()+"."+(situationTxt()?" "+situationTxt()+".":"")+(acrRoutier()?" "+acrRoutier()+".":""),
+    "Secours routier pour "+accidentTxt()+"."+(essai&&situationTxt()?" "+situationTxt()+".":"")+(essai&&acrRoutier()?" "+acrRoutier()+".":""),
     chargementTxt(),
-    "Bilan provisoire : "+bilanRAmb()+".",
+    essai?"Bilan provisoire : "+bilanRAmb()+".":bilanRLignes(true).map(x=>x+".").join("\n"),
     surLieuxEcrit(),
     [faits,d.reco?"Reconnaissance en cours.":"",acts.length?cap(liste(acts))+" en cours.":""].filter(Boolean).join(" ")||(essai?"[action en cours]":""),
     demandeLine()].filter(Boolean).join("\n");
@@ -4174,7 +4251,7 @@ function analyseEcrit(){
     const col=COLLISIONS.find(c=>c.v===raw("collision"));
     if(col&&col.antag&&!raw("antag"))W.push(["am","Collision "+col.v+" : préciser l'antagoniste."]);
     if(!col)W.push(["am","Collision non renseignée."]);
-    if(!raw("cinetique"))W.push(["am","Cinétique non renseignée : elle fait comprendre l'urgence à l'opérateur."]);
+    if(!raw("cinetique"))W.push(essai?["am","Cinétique non renseignée : elle fait comprendre l'urgence à l'opérateur."]:["rd","<b>Cinétique à choisir</b> : faible, moyenne ou forte. Elle fait comprendre l'urgence à l'opérateur."]);
     if(!raw("vehicA"))W.push(["am","Véhicule mis en cause non renseigné."]);
     if(!multi("actR").length)W.push(["am","<b>Aucune action dans le « je fais ».</b>"]);
     if(cr&&V.some(v=>!(v.age||"").trim()))W.push(["am","Âge manquant sur une victime : sexe, âge, état attendus."]);
@@ -4933,6 +5010,158 @@ const NOTES=[
      "Si elle l'est : vous pouvez annuler le VSR ou le VPA et le VLCG, même s'ils sont en transit.",
      "Sinon : gardez ces moyens, ils servent à la mise en sécurité des intervenants."]}],
   rep:["Raison : l'éclairage public est de plus en plus souvent éteint la nuit. Il n'y a plus assez de lumière pour aborder les victimes et baliser la zone."]},
+ {id:"srbalisage",t:"Accident de la route : protection et balisage",mots:"avp routier balisage stop-voie biseau cônes balises lumineuses zonage zone tampon stationnement vpa vlcg rn 10 rn 141 voie rapide voie lente sens gestionnaire dira dirco flu distance arrêt",
+  docs:[{k:"sr-2026",l:"Secours routier : règles SDIS 16 et compléments nationaux",d:"2026-12-15",re:/secours[-_ ]routier|GDO[-_ ]SR/i}],
+  blocs:[
+   {t:"En arrivant",l:[
+     "Réduisez la vitesse progressivement, clignotants et avertisseurs lumineux en marche.",
+     "Stationnez du même côté que les engins déjà engagés.",
+     "Braquez les roues à l'opposé de la circulation : vers l'accotement, vers la bande d'arrêt d'urgence, ou vers le séparateur central si vous êtes sur la voie de gauche.",
+     "Descendez du côté opposé à la circulation si possible, EPI haute visibilité portés en plus des autres EPI.",
+     "Privilégiez les portes latérales du VSAV, du VLCG ou du VPA : personne ne reste exposé dans l'axe arrière."]},
+   {t:"Baliser",puces:true,l:[
+     "Route bidirectionnelle non séparée : posez un stop-voie, 4 cônes au minimum par voie.",
+     "Route à chaussées séparées : posez un biseau, 4 cônes au minimum.",
+     "Placez la signalisation d'approche à 50 m du début ou de la fin du biseau en zone à 50 km/h ou moins, à 100 m au-dessus de 50 km/h.",
+     "Posez la fin de signalisation sur les routes bidirectionnelles seulement.",
+     "De nuit, par brouillard ou sous la pluie, au minimum : posez les balises lumineuses sur les cônes, dans l'ordre.",
+     "Gardez les balises en bleu : leur couleur ne se modifie en aucun cas."]},
+   {t:"Sur la chaussée",puces:true,l:[
+     "Posez et retirez le balisage face au danger, autant que possible.",
+     "Traversez la chaussée perpendiculairement.",
+     "Gardez vides la zone d'approche et la zone tampon : ni personnel, ni engin, ni matériel, sauf les cônes et le triangle.",
+     "Laissez la régulation du trafic aux forces de l'ordre : aucun sapeur-pompier ne régule la circulation.",
+     "Hors du zonage et dans la zone d'approche, seuls agissent les services compétents : police nationale et municipale, gendarmerie, DIR."]},
+   {t:"Placer les engins, dans le sens de la circulation",l:[
+     "VPA en amont du véhicule accidenté, avec une distance de sécurité.",
+     "FPTSR ou VSR, s'il est engagé, entre le VPA et le véhicule accidenté.",
+     "VSAV après le véhicule accidenté, en zone de stationnement.",
+     "VLI ou VL du SMUR entre le VSAV et le VLCG.",
+     "VLCG en dernier. Avant l'arrivée du VPA, il tient sa place ; ensuite il rejoint obligatoirement la zone de stationnement."]},
+   {t:"Dans vos messages, sur la RN 10 et la RN 141",puces:true,l:[
+     "Voie de droite : dites « voie lente ». Voie de gauche : dites « voie rapide ».",
+     "RN 141 : sens « Saintes – Limoges » ou « Limoges – Saintes ».",
+     "RN 10 : sens « Bordeaux – Poitiers » ou « Poitiers – Bordeaux »."]},
+   {t:"Avant de repartir",l:[
+     "Coordonnez le départ avec les autres services, si possible avec l'appui des forces de l'ordre.",
+     "Retirez la signalisation dans l'ordre inverse de la pose, si possible sous la protection d'un véhicule.",
+     "Laissez aux forces de l'ordre la décision de rouvrir la circulation.",
+     "Opération terminée : appliquez le code de la route, sans dérogation."]}],
+  verif:"L'ordre des engins est décrit d'après des schémas de faible définition : à vérifier sur l'original de la déclinaison.",
+  rep:["Ordre des zones, dans le sens de la circulation : zone d'approche, zone tampon, zone de travail, zone de stationnement.",
+   "Distance d'arrêt, sur route sèche puis sur route humide : à 50 km/h, 28 m et 34 m ; à 70 km/h, 46 m et 58 m ; à 90 km/h, 68 m et 88 m ; à 110 km/h, 94 m et 124 m.",
+   "Gestionnaires, contactés directement dès le déclenchement si une action sur le réseau est nécessaire : DIR Atlantique (CIGT de Lormont), DIR Centre-Ouest (CIGT de Limoges), astreinte des routes du Conseil départemental.",
+   "FLU : sur chaussées séparées seulement, jamais plus de 2 en même temps, gestionnaire compris. Pas de FLU avec un stop-voie.",
+   "Carambolage : à partir de 3 véhicules accidentés.",
+   "Écart : le texte national place le biseau sur les voies à double sens. La règle SDIS 16 s'applique.",
+   "Fiche tirée de votre synthèse du 15 décembre 2026 : déclinaison SDIS 16, commentaires du 1er janvier 2026, du guide national « Opérations de secours en milieu routier » de juillet 2025. La règle SDIS 16 prime sur le texte national."]},
+ {id:"srvehicule",t:"Secours routier : véhicule et sortie de la victime",mots:"avp désincarcération calage stabilisation airbag batterie fad rescue code marquage énergie pare-brise ffp3 extraction dégagement d'urgence incarcérée accessible éjectée piégée cinétique service plug",
+  docs:[{k:"sr-2026",l:"Secours routier : règles SDIS 16 et compléments nationaux",d:"2026-12-15",re:/secours[-_ ]routier|GDO[-_ ]SR/i}],
+  blocs:[
+   {t:"Dans l'ordre",l:[
+     "Sécurisez le site.",
+     "Sécurisez et stabilisez le véhicule.",
+     "Portez les secours d'urgence aux victimes.",
+     "Sécurisez les techniques.",
+     "Sortez la victime."]},
+   {t:"Sécuriser le véhicule : les 5 « i »",l:[
+     "Identifiez : type de véhicule, énergie, fiche d'aide à la décision (FAD).",
+     "Inspectez : fuite de carburant ou de gaz, chargement, câble haute tension sectionné, batterie endommagée.",
+     "Interdisez : personne ne touche, ne sectionne, ne déplace ni ne comprime une source ou un vecteur d'énergie.",
+     "Immobilisez : contact coupé, frein de parc, position « P », roues calées. Éloignez une clé mains libres de 5 m.",
+     "Isolez : coupez la batterie 12 V après avoir pensé à ce qui doit encore bouger (sièges, vitres, coffre)."]},
+   {t:"Caler avant d'entrer",l:[
+     "Faites le calage primaire, horizontal.",
+     "Faites la stabilisation, verticale.",
+     "Entrez dans le véhicule après ces deux étapes. Seule exception : un calage humain."]},
+   {t:"Airbags",puces:true,l:[
+     "Posez la protection des airbags dès le calage primaire, même s'ils sont déjà déclenchés et la batterie 12 V coupée.",
+     "Gardez le tableau de bord et le capot libres de tout matériel.",
+     "Tenez, quand c'est possible, 30 cm des airbags latéraux, 60 cm de l'airbag conducteur, 90 cm de l'airbag passager."]},
+   {t:"Couper l'électricité",l:[
+     "Lisez la FAD : application Rescue Code du TIE, tablettes LEGO, sous-onglet « outils ». Certains véhicules ont plusieurs batteries.",
+     "Débranchez la borne négative en premier.",
+     "Contrôlez l'isolement : les feux de détresse s'éteignent. C'est le seul moyen de le vérifier.",
+     "Laissez débranchée une batterie débranchée."]},
+   {t:"Marquer le véhicule",puces:true,l:[
+     "Dès qu'il y a désincarcération : écrivez l'énergie à la craie grasse. ES, GO, VE, HY, GPL – GNV – GNC, H².",
+     "Numérotez le véhicule, marquez les zones de découpe et les zones interdites.",
+     "N'écrivez jamais l'état des victimes sur un véhicule."]},
+   {t:"Pare-brise",l:[
+     "Cherchez un autre accès : la découpe du pare-brise est prohibée, sauf en dernier recours, quand aucun autre accès ne permet de sortir la victime.",
+     "Si elle est inévitable : effectif minimum, masque FFP3 et lunettes de protection.",
+     "Protégez la victime : masque FFP3 sauf si elle est sous oxygène, couverture de survie en cloche.",
+     "Posez le film plastique, humidifiez, puis découpez."]},
+   {t:"Sortir la victime",l:[
+     "Définissez au plus vite un plan A, l'extraction améliorée, et un plan B, l'extraction rapide.",
+     "Plusieurs victimes : fixez l'ordre des sorties selon la gravité et la position dans le véhicule, après concertation avec le médecin du SMUR.",
+     "Privilégiez l'axe arrière.",
+     "Sortie oblique ou latérale : posez une attelle cervico-thoracique."]}],
+  verif:"Cinétique : le tableau de la déclinaison coche trois critères sans les définir. La lecture donnée dans les repères est la plus probable.",
+  rep:["Victime accessible : elle pourrait sortir mais ne peut pas s'extraire seule, à cause d'un traumatisme ou d'une défaillance. Incarcérée : la déformation du véhicule la comprime, il faut des outils de désincarcération. Éjectée : projetée hors du véhicule, critère de gravité. La victime « piégée » disparaît.",
+   "Dégagement d'urgence : danger réel, vital, imminent et non contrôlable. Extraction rapide : le délai prime sur le respect strict de l'axe tête – cou – tronc. Extraction améliorée : les meilleures conditions possibles, sans menace vitale imminente.",
+   "Cinétique. Faible : carrosserie. Moyenne : carrosserie et airbag déclenché. Forte : carrosserie, airbag déclenché et cellule de survie.",
+   "Message au CODIS : pour chaque victime, le sexe, l'âge et l'état. Le numéro de place dans le véhicule sert au chantier seulement.",
+   "Service plug : seulement en phase réfléchie, avec des gants isolants de classe 00 et un écran facial. Dans les autres cas : zonage et protection incendie.",
+   "Un casque F2 est dans le VSAV pour protéger l'« écureuil » à l'intérieur du véhicule.",
+   "L'écarteur ne sert pas à écraser l'aile du véhicule, à cause du système Start and Stop.",
+   "Dégarnissez la zone avant toute désincarcération. Arrimez le véhicule dès qu'il peut glisser ou basculer, sur un point fixe très résistant ; les lampadaires sont à proscrire.",
+   "Masque : le texte national demande un FFP2 au minimum. La règle SDIS 16, FFP3, s'applique.",
+   "Fiche tirée de votre synthèse du 15 décembre 2026 : déclinaison SDIS 16, commentaires du 1er janvier 2026, du guide national « Opérations de secours en milieu routier » de juillet 2025. La règle SDIS 16 prime sur le texte national."]},
+ {id:"srfeu",t:"Feu de véhicule, électrique ou non",mots:"incendie véhicule électrique hybride batterie emballement thermique fireman access caméra thermique laisser brûler défensive ré-ignition dépanneur gaz gpl hydrogène tunnel lmp couverture anti-feu",
+  docs:[{k:"sr-2026",l:"Secours routier : règles SDIS 16 et compléments nationaux",d:"2026-12-15",re:/secours[-_ ]routier|GDO[-_ ]SR/i}],
+  blocs:[
+   {t:"Tout feu de véhicule",l:[
+     "Lisez la FAD : elle sert sur feu comme sur accident.",
+     "Attaquez par le 3/4 avant, lance à 250 L/min au minimum, derrière un écran si possible.",
+     "Refroidissez vite et massivement la source d'énergie.",
+     "Voirie en pente : protégez d'abord le contrebas et calez le véhicule au plus tôt."]},
+   {t:"Quand l'attaque ne se justifie pas",puces:true,l:[
+     "Restez en attitude défensive : périmètre de sécurité, protection de l'environnement, pas d'extinction.",
+     "Agissez sur les flux (chaleur, fumées, écoulements) et sur les cibles (protection, confinement, évacuation).",
+     "Justifiez la décision par l'analyse du risque et dites-la dans le compte rendu au CODIS."]},
+   {t:"Véhicule électrique : le logigramme SDIS 16",l:[
+     "Attaquez par le 3/4 avant. Si l'attaque est efficace : passez au refroidissement, étape 5.",
+     "Si elle est inefficace : supposez un emballement thermique et consultez l'ERG ou la FAD.",
+     "Réaction violente à l'eau : supposez une batterie LMP et passez à la combustion contrôlée, étape 6.",
+     "Sans réaction violente : noyez le pack si c'est possible, par la trappe Fireman Access ou par une déformation du casing, puis refroidissez, étape 5. Sinon : combustion contrôlée, étape 6.",
+     "Refroidissez le véhicule et le pack batterie pendant 10 min, puis contrôlez la baisse de température toutes les 15 min pendant 1 h.",
+     "Combustion contrôlée : évitez les propagations et protégez l'environnement.",
+     "Fin de l'opération quand il n'y a plus ni fumée ni élévation de température. Sinon : reprenez le refroidissement, étape 5."]},
+   {t:"Pendant l'extinction d'un véhicule électrique",puces:true,l:[
+     "Gardez l'ARI capelé pendant toute l'extinction, quel que soit le moyen utilisé.",
+     "Visez avec la caméra thermique les zones du pack qui montent en température.",
+     "Mettez le ventilateur en œuvre si possible ; à défaut, placez-vous dos au vent.",
+     "Trappe thermofusible (Fireman Access des Renault électriques) : noyez le pack par une LDV à faible débit, au plus près, après l'extinction du foyer principal. La FAD donne sa position."]},
+   {t:"Interdit sur le pack batterie",puces:true,l:[
+     "Percer la trappe Fireman Access.",
+     "Employer la lance perforatrice ou une lance-pieu.",
+     "Introduire un pieu ou un outil métallique, ou forcer le pack : Halligan Tool, disqueuse, outils de désincarcération.",
+     "Poser la couverture anti-feu sur un emballement thermique.",
+     "Toucher les éléments haute tension, les câbles orange."]},
+   {t:"Après l'extinction",l:[
+     "Marquez l'énergie sur le capot ou sur le montant gauche, côté conducteur.",
+     "Informez le dépanneur et les FSI de l'énergie du véhicule et du risque de ré-ignition.",
+     "Passez le message au CODIS : « Énergie du véhicule identifiée. Dépanneur et FSI informés du risque de ré-ignition. »",
+     "Recommandez une quarantaine sur un sol inerte, avec 8 m d'isolement."]},
+   {t:"Véhicule au gaz",l:[
+     "Tracez un périmètre de sécurité, en priorité dans l'axe du véhicule.",
+     "Approchez par l'avant, hors de l'axe et des côtés, ARI coiffé.",
+     "Engagez deux lances si possible, dont une pour refroidir le réservoir. À défaut : une lance en jet droit, à distance, derrière un écran.",
+     "Avant de quitter les lieux : faites des relevés explosimétriques sur les réservoirs."]},
+   {t:"En tunnel",puces:true,l:[
+     "Restez hors d'un tunnel enfumé : les engins du SDIS 16 ne sont pas équipés pour un espace enfumé, leur engagement y est prohibé."]}],
+  verif:"Le logigramme prévoit aussi une « perforation du casing sans intrusion de corps étranger », alors que deux autres commentaires interdisent la lance perforatrice, les lances-pieu et les outils de forcement. Cette fiche ne la reprend pas. À clarifier avec le référent secours routier.",
+  rep:["Signes d'emballement thermique : crépitements, bruit de gaz sous pression, fumées plus épaisses, flammes plus claires et plus vives.",
+   "Emballement avéré sans ouverture du casing : l'opération peut durer une dizaine d'heures et demander de très grandes quantités d'eau. Sans action des secours, un emballement dure environ 1 h.",
+   "La ré-ignition reste possible au-delà de 24 h. Le risque électrique ne disparaît pas, même après destruction totale du véhicule. Les gaz dégagés sont toxiques.",
+   "Couverture anti-feu : elle garde un intérêt pour protéger l'environnement proche d'un véhicule électrique en feu, ou pour isoler un véhicule thermique en feu, avec un moyen hydraulique en complément.",
+   "Gaz : torchère jusqu'à 15 m. Réservoir GPL de 50 L : éclats jusqu'à 100 m, boule de feu de 30 m. La flamme d'hydrogène est invisible de jour : la caméra thermique la révèle.",
+   "Pneumatiques : éclatement possible à retardement, même après extinction. Vérins de capot et de hayon : projection à grande vitesse.",
+   "Laisser brûler : possible sans enjeu à protéger, ou selon le risque pour le personnel. Exemple de la déclinaison : véhicule isolé entièrement embrasé, sans cible à proximité.",
+   "Tunnel de la Gâtine, à Angoulême : géré par le Centre de surveillance urbain, plan ER n° 63.",
+   "Écart : le texte national laisse au chef d'agrès l'appréciation d'entrer dans un tunnel. La règle SDIS 16 s'applique.",
+   "Fiche tirée de votre synthèse du 15 décembre 2026 : déclinaison SDIS 16, commentaires du 1er janvier 2026, du guide national « Opérations de secours en milieu routier » de juillet 2025. La règle SDIS 16 prime sur le texte national."]},
  {id:"sansabri",t:"Personne sans abri",mots:"sdf sans domicile 115 maraude hébergement refus décharge élu froid",
   docs:[{k:"2023-70",l:"Consigne opérationnelle 2023-70",d:"2023-06-05",re:/2023[-_ ]70|sans[-_ ]abri/i}],
   blocs:[
@@ -5017,7 +5246,7 @@ const NOTES=[
    "La surveillance d'une voie veineuse fait partie de la formation secouriste depuis le 1er janvier 2016."]}
 ];
 NOTES.forEach(n=>{if(n.blocs)n.faire=n.blocs.flatMap(b=>b.l);});
-const bibDocsTous=()=>NOTES.flatMap(n=>n.docs.map(d=>Object.assign({fiche:n.id},d)));
+const bibDocsTous=()=>{const vus=new Set();return NOTES.flatMap(n=>n.docs.map(d=>Object.assign({fiche:n.id},d))).filter(d=>!vus.has(d.k)&&vus.add(d.k));};
 // « 5 juin 2023 · il y a 3 ans » ; une note sans date le dit
 function bibDate(d){
   if(!d)return"non datée";
@@ -5178,6 +5407,12 @@ function rappelsNotes(){
   const txt=[titrePropre(),raw("natlib"),raw("aggravlib"),raw("exlibre"),raw("histlibre"),raw("gestes"),raw("viecontexte"),raw("conclu"),raw("atcd"),raw("ttt"),
              pbs.map(x=>(x.p||"")+" "+(x.a||"")).join(" ")].join(" ").toLowerCase();
   if(rt&&S.msg==="ambiance"&&faitNuit())R.push(["nuit","<b>Accident de nuit</b> : départ type VSAV + VSR ou VPA + VLCG. Zone éclairée ou sécurisée par les FSI : le COS peut annuler."]);
+  if(rt&&S.msg==="ambiance"&&one("ctxlieu")==="sur une route à chaussées séparées")
+    R.push(["srbalisage","<b>Chaussées séparées</b> : biseau, 4 cônes au minimum. RN 10 et RN 141 : voie lente à droite, voie rapide à gauche."]);
+  if(rt&&S.msg==="ambiance"&&one("energ"))
+    R.push(["srvehicule","<b>Véhicule "+esc(one("energ"))+"</b> : lisez la FAD (Rescue Code sur le TIE). Désincarcération : marquez l'énergie sur le véhicule."]);
+  if(rt&&S.msg==="cr"&&["électrique","hybride"].includes(one("energ"))&&!multi("rFin").includes(REIGNITION))
+    R.push(["srfeu","<b>Véhicule "+esc(one("energ"))+"</b> : après un feu, informez le dépanneur et les FSI du risque de ré-ignition, puis cochez-le dans « État du site au départ »."]);
   if(parseFloat(val("poids"))>150)R.push(["bariatrique","<b>Plus de 150 kg</b> : brancard bariatrique à faire demander par le COS, charge limite 290 kg."]);
   if(/perfus|voie veineuse/.test(txt))R.push(["perfusee","<b>Victime perfusée</b> : transport seulement après autorisation du médecin régulateur."]);
   if(multi("vie").includes("sans abri")||/sans[- ]abri|\bsdf\b|sans domicile/.test(txt))
@@ -5308,6 +5543,9 @@ function vsrManque(){
 function majRoutier(){
   const r=S.type==="ROUTIER";
   $("#vsitBox").hidden=!r;$("#axeBox").hidden=!r;$("#versRoutier").hidden=r;
+  // cinétique : les trois puces suivent la case, la rubrique reste rouge tant que rien n'est choisi
+  $$("#cinC .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.cin===raw("cinetique"))));
+  $("#cinBox").hidden=!r;$("#cinBox").classList.toggle("manque",r&&!essai&&!raw("cinetique"));
   if($("#secCharg"))$("#secCharg").hidden=!r;
   const cdg=x=>/^chef de groupe$/i.test(x);
   $("#cdgMode").hidden=!(S.msg==="comp"?compList().some(cdg):S.msg==="ambiance"&&renfList().some(cdg));
@@ -5382,6 +5620,8 @@ function initV2(){
   $("#exRas").onclick=()=>{["pup","teg","resp","fast","abdo"].forEach(g=>$$("#"+g+" .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.v==="__norm"))));
     $("#fastlib").value="";rendre();sauver();toast("Examen noté sans particularité");};
   // Routier : l'accident se déclare depuis le secours à personne, le VSR ouvre le routier, le contrôle ajoute le VSR
+  $("#cinC").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;
+    $("#cinetique").value=raw("cinetique")===b.dataset.cin?"":b.dataset.cin;rendre();sauver();});
   $("#versRoutier").onclick=()=>{applyType("ROUTIER",true);rendre();toast("Ambiance routier");window.scrollTo(0,0);};
   $("#engin").addEventListener("change",()=>{if(raw("engin")==="VSR"&&S.type!=="ROUTIER"){applyType("ROUTIER",true);rendre();}});
   document.addEventListener("click",e=>{if(e.target.id!=="ajVsr")return;const c=$('#renf .chip[data-r="VSR"]');if(c&&c.getAttribute("aria-pressed")!=="true")c.click();});

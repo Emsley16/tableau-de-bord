@@ -701,14 +701,14 @@ with sync_playwright() as pw:
     puce(page, "ctxlieu", "Hors agglomération")
     puce(page, "vsit", "Incarcérée")
     page.evaluate("document.querySelector('#renf .chip[data-r=\"VSR\"]').click()")   # le VSR n'est pas demandé
-    page.locator('#axeBox .pk button', has_text="sens Angoulême-Saintes").click()
+    page.locator('#axeBox .pk button', has_text="RN 141, sens Limoges – Saintes").click()
     page.fill("#hautR", "du PR 12")
     amb = message(page, "ambiance", "radio").split("\n")
     verifier("Routier — ambiance radio : cinétique après la demande, lieu sur la RN 141, victime incarcérée, bilan à quatre catégories", "\n".join(amb[:6]),
              "CODIS 16 de VSAV 1 Cognac\n"
              "Je demande : SMUR\n"
              "Accident à forte cinétique\n"
-             "Opération de secours sur la commune de Châteaubernard à l'adresse : RN 141, sens Angoulême-Saintes, à la hauteur du PR 12\n"
+             "Opération de secours sur la commune de Châteaubernard à l'adresse : RN 141, sens Limoges – Saintes, à la hauteur du PR 12\n"
              "Nous sommes confrontés à un accident de la circulation hors agglomération mettant en cause un véhicule léger dans une collision frontale contre un poids lourd. La victime est incarcérée\n"
              "Bilan humain provisoire : 1 victime UA")
     verifier("Routier — contrôle : victime incarcérée, VSR ni sur les lieux ni demandé",
@@ -717,7 +717,7 @@ with sync_playwright() as pw:
     verifier("Routier — contrôle : un appui ajoute le VSR à la demande, l'alerte disparaît",
              [message(page, "ambiance", "radio").split("\n")[1], page.locator("#wVsr").count()], ["Je demande : SMUR et VSR", 0])
     vue(page, "saisie")
-    for choix, attendu in (("Piégée", "La victime est piégée"), ("Restée à bord", "La victime est restée à bord, ni incarcérée ni piégée"), ("Sortie seule", "La victime est sortie seule du véhicule")):
+    for choix, attendu in (("Accessible", "La victime est accessible"), ("Éjectée", "La victime est éjectée du véhicule"), ("Restée à bord", "La victime est restée à bord du véhicule"), ("Sortie seule", "La victime est sortie seule du véhicule")):
         puce(page, "vsit", choix)
         verifier("Routier — dans le véhicule : " + choix.lower(), message(page, "ambiance", "radio").split("\n")[4].split(". ")[-1], attendu)
         vue(page, "saisie")
@@ -838,10 +838,10 @@ with sync_playwright() as pw:
              "[false, true, true, true, true, true, false, false]")
     verifier("Routier — constats : ACR présent, relevage difficile absent ; « incarcérée » a sa rubrique « Dans le véhicule »",
              json.dumps(page.evaluate("[[...document.querySelectorAll('#aggrav .chip')].map(c=>c.textContent), [...document.querySelectorAll('#vsit .chip')].map(c=>c.textContent)]"), ensure_ascii=False),
-             '[["Inconsciente", "ACR", "Détresse vitale", "Hémorragie active", "Accès difficile"], ["Incarcérée", "Piégée", "Restée à bord", "Sortie seule"]]')
+             '[["Inconsciente", "ACR", "Détresse vitale", "Hémorragie active", "Accès difficile"], ["Incarcérée", "Accessible", "Éjectée", "Restée à bord", "Sortie seule"]]')
     verifier("Routier — contextes adaptés",
              json.dumps(page.evaluate("[...document.querySelectorAll('#ctxlieu .chip')].map(c=>c.textContent)"), ensure_ascii=False),
-             '["Voie publique", "En agglomération", "Hors agglomération", "Voie rapide", "Intersection", "Giratoire", "Parking", "Voie privée"]')
+             '["Voie publique", "En agglomération", "Hors agglomération", "Chaussées séparées", "Intersection", "Giratoire", "Parking", "Voie privée"]')
     verifier("Routier — exemple de précision adapté", page.get_attribute("#ctxdet", "placeholder"),
              "Précision : véhicule sur le toit, en contrebas de la chaussée…")
     verifier("Routier — natures : accident de la route présent, ACR absent",
