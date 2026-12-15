@@ -400,9 +400,10 @@ body.essai #notesBox{display:none!important}
 .chip.c3{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border-radius:10px;padding:7px 7px;width:calc(33.333% - 4px);white-space:normal;height:auto}
 .chip.c3 b{font-size:12.5px;font-weight:600}
 .cinL{display:flex;flex-wrap:wrap;gap:6px}
-#cinBox.manque{border:1.5px solid var(--red);background:var(--red-s);border-radius:12px;padding:10px}
-#cinManque{font-style:normal;color:var(--red);font-weight:800;margin-left:6px}
-#cinBox:not(.manque) #cinManque{display:none}
+#cinBox.manque,#vsitBox.manque{border:1.5px solid var(--red);background:var(--red-s);border-radius:12px;padding:10px}
+#cinManque,#vsitManque{font-style:normal;color:var(--red);font-weight:800;margin-left:6px}
+#cinBox:not(.manque) #cinManque,#vsitBox:not(.manque) #vsitManque{display:none}
+#xv select.manque{border-color:var(--red);background:var(--red-s);color:var(--red);font-weight:700}
 .chip.c3 small{font-size:10.5px;opacity:.75;line-height:1.2}
 body.essai #ventreBtn,body.essai #ventreBox{display:none!important}
 #teteC{margin-top:6px}
@@ -554,7 +555,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 
   <div class="f" id="cinBox" hidden><span class="gl">Cinétique <em id="cinManque">à choisir</em></span>
     <div class="cinL" id="cinC"><button type="button" class="chip c3" data-cin="faible" aria-pressed="false"><b>Faible</b><small>carrosserie</small></button><button type="button" class="chip c3" data-cin="moyenne" aria-pressed="false"><b>Moyenne</b><small>+ airbag déclenché</small></button><button type="button" class="chip c3" data-cin="forte" aria-pressed="false"><b>Forte</b><small>+ cellule de survie</small></button></div></div>
-  <div class="f" id="vsitBox" hidden><span class="gl">Dans le véhicule</span>
+  <div class="f" id="vsitBox" hidden><span class="gl">Dans le véhicule <em id="vsitManque">à choisir : incarcérée ou accessible ?</em></span>
     <div class="chips" id="vsit" data-one><button class="chip" data-v="incarcérée" aria-pressed="false">Incarcérée</button><button class="chip" data-v="accessible" aria-pressed="false">Accessible</button><button class="chip" data-v="éjectée" aria-pressed="false">Éjectée</button><button class="chip" data-v="restée à bord" aria-pressed="false">Restée à bord</button><button class="chip" data-v="sortie seule" aria-pressed="false">Sortie seule</button></div>
     <span class="mini">Incarcérée : comprimée par la déformation du véhicule, à désincarcérer. Accessible : ne peut pas s'extraire seule (traumatisme, défaillance). Éjectée : projetée hors du véhicule, critère de gravité. Restée à bord : pourrait sortir, mais ne l'a pas fait. « Piégée » ne s'emploie plus.</span></div>
   <div class="f"><span class="gl">État de la victime</span>
@@ -1204,7 +1205,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.15a";
+const VERSION="2026.12.15b";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -2942,7 +2943,7 @@ function dicCases(){
     txt("nature_libre","Nature précisée","natlib","la nature en quelques mots, sans article, quand aucune valeur de \"nature\" ne convient : « brûlure », « piqûre de guêpe », « intoxication au monoxyde de carbone »"),
     txt("nature_precision","Précision de la nature","natprec","complément de \"nature\", s'il est dit : « d'une échelle, d'environ 3 mètres »"),
     une("categorie","Catégorie de la victime","etat","IMP = impliquée, UR = urgence relative, UA = urgence absolue, DCD = décédée"),
-    {k:"autres_victimes",l:"Autres victimes",t:"vics",d:"toutes les victimes en plus de la première, quel que soit le véhicule ou l'endroit où elles se trouvent. Liste d'objets, un par victime : {\"categorie\":\"IMP\" | \"UR\" | \"UA\" | \"DCD\",\"sexe\":\"Homme\" ou \"Femme\",\"age\":nombre,\"dans_vehicule\":\"incarcérée\" | \"accessible\" | \"éjectée\" | \"restée à bord\" | \"sortie seule\" (accident de la route),\"constat\":\"ce qu'elle présente\"} ; \"categorie\" est obligatoire, le reste seulement si c'est dit"},
+    {k:"autres_victimes",l:"Autres victimes",t:"vics",d:"toutes les victimes en plus de la première, quel que soit le véhicule ou l'endroit où elles se trouvent. Liste d'objets, un par victime : {\"categorie\":\"IMP\" | \"UR\" | \"UA\" | \"DCD\",\"sexe\":\"Homme\" ou \"Femme\",\"age\":nombre,\"dans_vehicule\":\"incarcérée\" | \"accessible\" | \"éjectée\" | \"restée à bord\" | \"sortie seule\" | \"à préciser\" (accident de la route),\"constat\":\"ce qu'elle présente\"} ; \"categorie\" est obligatoire, le reste seulement si c'est dit"},
     plus("etat","État de la victime","aggrav"),
     txt("constat","Constat","aggravlib","ce que présente la victime, avec son article : « une brûlure sur le dos de la main gauche », « une déformation du poignet droit »"),
     txt("commune","Commune","commune"),
@@ -2958,7 +2959,7 @@ function dicCases(){
     txt("antagoniste","Antagoniste","antag","accident de la route : ce contre quoi il y a eu collision, « un poids lourd »"),
     {k:"collision",l:"Collision",t:"sel",id:"collision",v:[...$("#collision").options].map(o=>o.value).filter(Boolean),d:"accident de la route"},
     {k:"cinetique",l:"Cinétique",t:"sel",id:"cinetique",v:[...$("#cinetique").options].map(o=>o.value).filter(Boolean),d:"accident de la route"},
-    une("dans_vehicule","Dans le véhicule","vsit","accident de la route ; « piégée » ne s'emploie plus : « accessible »"),
+    Object.assign(une("dans_vehicule","Dans le véhicule","vsit","accident de la route ; « à préciser » quand il dit seulement « coincé », « bloqué » ou « piégé »"),{v:dicVals("vsit").concat("à préciser")}),
     une("voie","Voie de circulation","voieR","accident de la route sur une route à chaussées séparées : « voie lente » à droite, « voie rapide » à gauche"),
     une("energie","Énergie du véhicule","energ"),
     plus("reconnaissance","Reconnaissance (routier)","recoR","accident de la route"),
@@ -3022,8 +3023,14 @@ function dicChamps(m,routier){
   try{return MOTIFS[m].hist.map(filtreRoute).filter(Boolean);}finally{S.type=t;}
 }
 // Situation d'une victime dans le véhicule, telle qu'elle est dictée : « piégée », qui ne s'emploie plus, vaut « accessible »
-const dicSit=x=>{const t=String(x.dans_vehicule||x.situation||"").trim().toLowerCase().replace(/^piégée?$/,"accessible").replace(/^(incarcéré|éjecté|resté à bord|sorti seul)$/,m=>({"incarcéré":"incarcérée","éjecté":"éjectée","resté à bord":"restée à bord","sorti seul":"sortie seule"})[m]);
-  return SITS.some(s=>s[0]===t)?t:(x.incarceree===true||/^(true|oui|vrai|1)$/i.test(String(x.incarceree==null?"":x.incarceree).trim()))?"incarcérée":"";};
+const SIT_DOUTE=/coinc|bloqu|pi[ée]g|pr[ée]ciser|^\?$/i;   // dit sans trancher entre incarcérée et accessible : la case reste à choisir
+const DIC_CAT={imp:"IMP","impliqué":"IMP","impliquée":"IMP",implique:"IMP",impliquee:"IMP",ur:"UR","urgence relative":"UR",ua:"UA","urgence absolue":"UA",
+  dcd:"DCD","décédé":"DCD","décédée":"DCD",decede:"DCD",decedee:"DCD"};
+const dicCat=x=>DIC_CAT[String(x==null?"":x).trim().toLowerCase()]||"";
+// « éjecté », « sorti seul » : la situation se range au féminin, comme les puces
+const dicSitNorm=v=>String(v==null?"":v).trim().toLowerCase().replace(/^(incarcéré|éjecté|resté à bord|sorti seul)$/,m=>({"incarcéré":"incarcérée","éjecté":"éjectée","resté à bord":"restée à bord","sorti seul":"sortie seule"})[m]);
+const dicSit=x=>{const t=dicSitNorm(x.dans_vehicule||x.situation);
+  return SITS.some(s=>s[0]===t)?t:SIT_DOUTE.test(t)?"?":(x.incarceree===true||/^(true|oui|vrai|1)$/i.test(String(x.incarceree==null?"":x.incarceree).trim()))?"incarcérée":"";};
 const dicRoute=cases=>S.type==="ROUTIER"||!!cases&&(cases.accident_route===true||/^(true|oui|vrai|1)$/i.test(String(cases.accident_route==null?"":cases.accident_route).trim())
   ||String(cases.nature||"").trim().toLowerCase()==="accident de la route");
 const dicValsChamp=f=>(f.v||[]).map(v=>Array.isArray(v)?v[1]:v).filter(v=>v&&v.indexOf("__")!==0);
@@ -3065,7 +3072,9 @@ function dicConsigne(C){
   "- Ne recopie aucun nom de personne ; s'il en dicte un, ignore-le.\n"+
   "- Une tension dictée « 14/8 », « 14 8 » ou « 14 sur 8 » vaut 140 et 80.\n"+
   "- Un accident de la route se signale par \"accident_route\" à true et \"nature\" à « Accident de la route » ; remplis alors aussi les cases marquées « accident de la route » : véhicule, antagoniste, collision, cinétique, situation de la victime dans le véhicule, actions. Une victime projetée hors du véhicule est « éjectée ». À partir de trois véhicules accidentés, la collision est « carambolage ». Ne note jamais le numéro de place d'une victime dans le véhicule.\n"+
-  "- Plusieurs victimes : la première dictée va dans \"sexe\", \"age\" et \"categorie\" ; chacune des autres est un objet de \"autres_victimes\". Compte-les : trois victimes dictées donnent la première dans ses cases et deux objets dans \"autres_victimes\". Une catégorie dite pour une victime (« une UR », « un impliqué ») suffit à la compter.\n"+
+  "- Plusieurs victimes : la plus grave, quel que soit l'ordre dans lequel elles sont dictées, va dans \"sexe\", \"age\" et \"categorie\" (ordre de gravité : UA, puis UR, puis décédée, puis impliquée ; à gravité égale, la première dictée). Tout ce qui est dit d'elle va dans les cases du programme : constantes, lésion, douleur, \"constat\", \"dans_vehicule\". Chacune des autres est un objet de \"autres_victimes\", avec ce qui est dit d'elle et d'elle seule. Compte-les : trois victimes dictées donnent la plus grave dans ses cases et deux objets dans \"autres_victimes\". Une catégorie dite pour une victime (« une UR », « un impliqué ») suffit à la compter.\n"+
+  "- \"dans_vehicule\", pour chaque victime : seulement si le terme lui-même est dit (incarcérée, accessible, éjectée, restée à bord, sortie seule). « Coincé », « bloqué » ou « piégé » ne disent pas si la victime est incarcérée ou accessible : écris « à préciser », sans choisir à sa place.\n"+
+  "- \"categorie\", \"dans_vehicule\", \"cinetique\" et \"collision\" classent la victime et l'accident : ne les déduis jamais d'une description. Si le terme attendu n'est pas dit, omets la case, elle sera remplie à la main.\n"+
   "- \"nature\" ou \"nature_libre\" dit ce qui est constaté, et \"constat\" ne le répète pas. Une lésion unique va dans \"nature_libre\" avec sa localisation (« brûlure du dos de la main gauche ») ; \"constat\" ne sert qu'à ce que la victime présente en plus.\n"+
   "- Une agression, une rixe, une arme, un danger encore présent : c'est ce qui explique la demande de renforts, dis-le dans la nature. Avec la nature « Traumatisme », mets-le dans \"nature_precision\" (« par agression », « par arme blanche », « au cours d'une rixe ») ; sans tuile qui convienne, dans \"nature_libre\".\n"+
   "- \"constat\", pour la première victime comme pour les autres, garde les mots de gravité qu'il emploie (« grave », « profonde », « hémorragique », « importante ») : n'en ajoute pas, n'en retire pas.\n"+
@@ -3092,6 +3101,19 @@ function dicLire(rep,C,dit){
     if(!connue(k)&&v&&typeof v==="object"&&!Array.isArray(v)){Object.keys(v).forEach(x=>{if(cases[x]==null)cases[x]=v[x];});delete cases[k];}});
   if(cases.tension!=null&&cases.pas==null){const t=String(typeof cases.tension==="object"?JSON.stringify(cases.tension):cases.tension).match(/(\d+(?:[.,]\d+)?)\D+(\d+(?:[.,]\d+)?)/);
     if(t){cases.pas=t[1];cases.pad=t[2];delete cases.tension;}}
+  // Plusieurs victimes : la plus grave tient les cases principales, quelle que soit celle qui a été dictée la première
+  if(Array.isArray(cases.autres_victimes)&&dicCat(cases.categorie)&&cases.age_unite!=="mois"){
+    const RG={UA:0,UR:1,DCD:2,IMP:3},A=cases.autres_victimes;let k=-1,mieux=RG[dicCat(cases.categorie)];
+    A.forEach((x,i)=>{const r=x&&typeof x==="object"?RG[dicCat(x.categorie||x.etat||x.gravite)]:undefined;if(r!==undefined&&r<mieux){mieux=r;k=i;}});
+    if(k>=0){
+      const x=A[k],anc={categorie:cases.categorie,sexe:cases.sexe,age:cases.age,dans_vehicule:cases.dans_vehicule,constat:cases.constat};
+      const vide=v=>v==null||v===""?null:v;
+      cases.categorie=dicCat(x.categorie||x.etat||x.gravite);cases.sexe=vide(x.sexe);cases.age=vide(x.age);
+      cases.dans_vehicule=vide(x.dans_vehicule)||(dicSit(x)==="incarcérée"?"incarcérée":null);cases.constat=vide(x.constat);
+      A[k]={categorie:anc.categorie,sexe:anc.sexe,age:anc.age,dans_vehicule:anc.dans_vehicule,constat:anc.constat};
+      doutes.push("La victime la plus grave a été placée en première. Vérifiez que les constantes et les lésions rangées sont bien les siennes");
+    }
+  }
   const SEXES={f:"Femme",femme:"Femme","féminin":"Femme",feminin:"Femme",fille:"Femme",dame:"Femme",h:"Homme",m:"Homme",homme:"Homme",masculin:"Homme","garçon":"Homme",garcon:"Homme",monsieur:"Homme"};
   if(cases.sexe!=null){const x=SEXES[String(cases.sexe).trim().toLowerCase()];if(x)cases.sexe=x;}
   // « Chef de groupe pour action » dicté d'un bloc dans la demande : la demande d'un côté, le mode de l'autre
@@ -3118,8 +3140,11 @@ function dicLire(rep,C,dit){
       it.v=t;it.aff=t;
     }else if(c.t==="one"||c.t==="sexe"||c.t==="nature"||c.t==="sel"){
       // « VSAV2 » ou « vsav n° 2 » valent « VSAV 2 »
-      const x=canon(c.k==="engin"?String(v).replace(/n[°o]\s*/i,"").replace(/([a-z])\s*(\d)/i,"$1 $2"):c.k==="dans_vehicule"?String(v).replace(/^\s*piégée?\s*$/i,"accessible"):v,c.v);if(!x)return rejet(c,v,"valeur non prévue");
-      it.v=x;it.aff=c.t==="one"?dicLib(c.g,x):x;
+      const x=canon(c.k==="engin"?String(v).replace(/n[°o]\s*/i,"").replace(/([a-z])\s*(\d)/i,"$1 $2"):c.k==="dans_vehicule"?dicSitNorm(v):v,c.v);
+      if(c.k==="dans_vehicule"&&(x==="à préciser"||(!x&&SIT_DOUTE.test(String(v))))){it.v="?";it.aff="À choisir : incarcérée ou accessible ?";
+        doutes.push("« Coincé » ne dit pas si la victime est incarcérée ou accessible : la case reste rouge, à choisir");}
+      else{if(!x)return rejet(c,v,"valeur non prévue");
+      it.v=x;it.aff=c.t==="one"?dicLib(c.g,x):x;}
     }else if(c.t==="multi"){
       const bons=[];liste(v).forEach(y=>{const x=canon(y,c.v);if(x){if(!bons.includes(x))bons.push(x);}else rejet(c,y,"valeur non prévue");});
       if(!bons.length)return;it.v=bons;it.aff=bons.map(x=>dicLib(c.g,x)).join(", ");
@@ -3149,8 +3174,7 @@ function dicLire(rep,C,dit){
       if(!(v===true||/^(true|oui|vrai|1)$/i.test(String(v).trim())))return;
       it.v=true;it.aff=c.oui||"oui";
     }else if(c.t==="vics"){
-      const CAT={imp:"IMP","impliqué":"IMP","impliquée":"IMP",implique:"IMP",impliquee:"IMP",ur:"UR","urgence relative":"UR",ua:"UA","urgence absolue":"UA",
-        dcd:"DCD","décédé":"DCD","décédée":"DCD",decede:"DCD",decedee:"DCD"},l=[];
+      const CAT=DIC_CAT,l=[];
       (Array.isArray(v)?v:[v]).forEach(x=>{
         if(!x||typeof x!=="object")return rejet(c,x,"victime illisible");
         const cat=CAT[String(x.categorie||x.etat||x.gravite||"").trim().toLowerCase()];
@@ -3162,7 +3186,8 @@ function dicLire(rep,C,dit){
       if(!l.length)return;
       it.v=l.slice(0,12);
       it.aff=it.v.map((x,i)=>ordinale(i+2)+" victime : "+[x.sexe==="féminin"?"femme":x.sexe==="masculin"?"homme":"",x.age?x.age+" ans":"",ETATS_R[x.etat],
-        x.sit,x.pb].filter(Boolean).join(", ")).join(" ; ");
+        x.sit==="?"?"dans le véhicule : à choisir":x.sit,x.pb].filter(Boolean).join(", ")).join(" ; ");
+      if(it.v.some(x=>x.sit==="?")&&!doutes.some(d=>/Coincé/.test(d)))doutes.push("« Coincé » ne dit pas si la victime est incarcérée ou accessible : la case reste rouge, à choisir");
     }else if(c.t==="pbs"){
       const l=(Array.isArray(v)?v:[v]).map(x=>typeof x==="object"&&x?{p:String(x.constate||x.probleme||"").trim(),a:String(x.fait||x.action||"").trim()}:{p:String(x).trim(),a:""}).filter(x=>x.p||x.a);
       if(!l.length)return;it.v=l;it.aff=l.map(x=>x.p+(x.a?" → "+x.a:"")).join(" ; ");
@@ -3229,6 +3254,7 @@ function dicPoser(it){
   if(c.t==="age"){$("#age").value=String(v.n);$("#ageu").value=v.u;return true;}
   if(c.t==="nature"){const n=dicNats().find(x=>x.n===v);if(!n)return false;choisirNature(String(n.i));return true;}
   if(c.t==="sel"){const e=$("#"+c.id);e.value=v;if(c.id==="engin")e.dispatchEvent(new Event("change",{bubbles:true}));return true;}
+  if(c.k==="dans_vehicule"&&v==="?"){if(one("vsit"))return false;S.sitDoute=true;return true;}
   if(c.t==="one")return appui(c.g,v);
   if(c.t==="multi")return v.map(x=>appui(c.g,x)).some(Boolean);
   if(c.t==="delai"){
@@ -3250,7 +3276,7 @@ function dicPoser(it){
       if(i>=0){const b=arr[i];pris.add(i);
         if(!b.sexe&&x.sexe){b.sexe=x.sexe;n++;}
         if(!b.age&&x.age){b.age=x.age;n++;}
-        if(rt&&x.sit&&!sitX(b)){b.sit=x.sit;b.inc=x.sit==="incarcérée";n++;}
+        if(rt&&x.sit&&x.sit!==sitX(b)&&(!sitX(b)||sitX(b)==="?")){b.sit=x.sit;b.inc=x.sit==="incarcérée";n++;}
         if(x.pb&&!b.pb){b.pb=x.pb;n++;}
         return;}
       arr.push(rt?{sexe:x.sexe,age:x.age,etat:x.etat,inc:x.inc,sit:x.sit||"",pb:x.pb||"",vecteur:"",ch:""}:{nb:1,qualif:"",gravite:x.etat,sexe:x.sexe,age:x.age,pb:x.pb});
@@ -3441,7 +3467,7 @@ function renderXV(){
       '<select data-xi="'+i+'" data-xk="etat">'+eopt(b.etat)+'</select></div>'+
       '<div class="rg2"><input type="text" data-xi="'+i+'" data-xk="vecteur" value="'+esc(b.vecteur)+'" placeholder="Vecteur (CR)">'+
       '<input type="text" data-xi="'+i+'" data-xk="ch" value="'+esc(b.ch)+'" placeholder="Destination (CR)"></div>'+
-      '<div class="rg2"><select data-xi="'+i+'" data-xk="sit" aria-label="Dans le véhicule">'+[["","Dans le véhicule"]].concat(SITS).map(g=>'<option value="'+g[0]+'"'+(g[0]===sitX(b)?" selected":"")+'>'+g[1]+'</option>').join("")+'</select>'+
+      '<div class="rg2"><select data-xi="'+i+'" data-xk="sit" aria-label="Dans le véhicule"'+(sitX(b)==="?"?' class="manque"':"")+'>'+[["","Dans le véhicule"]].concat(sitX(b)==="?"?[["?","À choisir : coincée ?"]]:[],SITS).map(g=>'<option value="'+g[0]+'"'+(g[0]===sitX(b)?" selected":"")+'>'+g[1]+'</option>').join("")+'</select>'+
       '<input type="text" data-xi="'+i+'" data-xk="pb" value="'+esc(b.pb||"")+'" placeholder="Constat grave" aria-label="Ce que la victime présente de grave"></div></div>').join("");
   }
 }
@@ -3468,7 +3494,7 @@ function majXV(e){
   const t=e.target,i=t.dataset.xi,k=t.dataset.xk;if(i===undefined||!k)return;
   const arr=S.type==="SAP"?S.sapX:S.rX;if(!arr[+i])return;
   arr[+i][k]=t.type==="checkbox"?t.checked:t.value;
-  if(k==="sit")arr[+i].inc=t.value==="incarcérée";
+  if(k==="sit"){arr[+i].inc=t.value==="incarcérée";t.classList.toggle("manque",t.value==="?");}
 }
 
 function applyType(t,defauts){
@@ -3574,11 +3600,15 @@ function bilanEcritSAP(){
 // Routier : un ACR constaté s'annonce à part, hors bilan humain
 // Situation d'une autre victime : la liste « Dans le véhicule » ; les fiches d'avant le 15/12/2026 n'avaient que la case « incarcérée »
 const sitX=b=>b.sit!==undefined?b.sit:b.inc?"incarcérée":"";
+// Dans les messages, la victime la plus grave d'abord, dans l'ordre du bilan humain : décédée, UA, UR, impliquée
+const RANG_R={DCD:0,UA:1,UR:2,IMP:3};
+const parGravite=V=>essai?V:V.map((v,i)=>({v,i})).sort((a,b)=>((RANG_R[a.v.etat]??4)-(RANG_R[b.v.etat]??4))||a.i-b.i).map(x=>x.v);
+const SIT_QUOI="[incarcérée ou accessible ?]";
 function acrRoutier(){return multi("aggrav").includes("en ACR")?"Une victime en ACR":"";}
 function victimesR(){
   const sx=raw("sexe")==="Femme"?"féminin":raw("sexe")==="Homme"?"masculin":"";
   const inc1=one("vsit")==="incarcérée"||multi("aggrav").includes("victime incarcérée");
-  const p={sexe:sx,age:val("age")?ageTxt():"",etat:one("etat"),inc:inc1,sit:one("vsit")||(inc1?"incarcérée":""),
+  const p={princ:true,sexe:sx,age:val("age")?ageTxt():"",etat:one("etat"),inc:inc1,sit:one("vsit")||(inc1?"incarcérée":"")||(S.sitDoute?"?":""),
     acr:multi("aggrav").includes("en ACR"),vecteur:raw("vect"),ch:raw("dest"),fem:sx==="féminin"};
   return[p].concat(S.rX.map(b=>{const sit=sitX(b);
     return{sexe:b.sexe,age:b.age,etat:b.etat,inc:sit==="incarcérée",sit,pb:b.pb||"",vecteur:b.vecteur,ch:b.ch,fem:b.sexe==="féminin"};}));
@@ -3601,7 +3631,7 @@ function bilanRAmb(){
 }
 // « La première victime, de sexe masculin, âgée de 40 ans, UA, est transportée par SMUR sur CH Angoulême »
 function devenirR(){
-  const V=victimesR(),n=V.length;
+  const V=parGravite(victimesR()),n=V.length;
   return V.map((v,i)=>{
     let a=(v.age||"").trim();
     if(a&&/\d/.test(a)&&!/an|mois/i.test(a))a+=" ans";
@@ -3615,7 +3645,7 @@ function devenirR(){
   });
 }
 function bilanRList(){
-  const V=victimesR(),n=V.length;
+  const V=parGravite(victimesR()),n=V.length;
   return(n>1?n+" victimes : ":"")+V.map(v=>victimeRTxt(v,true)).join(" ; ");
 }
 
@@ -3664,20 +3694,21 @@ function graviteVictimes(){
 // Ambiance à plusieurs victimes : une ligne par victime, avec son sexe, son âge, sa catégorie et ce qui est grave.
 // « Deuxième victime : homme de 25 ans, UA, une plaie grave de l'abdomen »
 function victimesCourtes(){
-  const G=graviteVictimes(),gr=r=>(G.find(v=>v.rang===r)||{e:[]}).e,L=[];
+  const G=graviteVictimes(),gr=r=>(G.find(v=>v.rang===r)||{e:[]}).e,L=[],R=rangsSAP();
   const cat=(g,n)=>g==="IMP"?"impliquée"+(n>1?"s":""):g==="DCD"?"décédée"+(n>1?"s":""):g||"";
   const masc=t=>t.replace(/inconsciente/g,"inconscient").replace(/impliquée/g,"impliqué").replace(/décédée/g,"décédé");
-  const ligne=(r,d,homme)=>{d=d.filter(Boolean);if(d.length)L.push(cap(ordinale(r))+" victime : "+(homme?masc(d.join(", ")):d.join(", ")));};
+  // r : rang dans le message, selon la gravité ; les éléments de gravité, eux, sont repérés dans l'ordre de saisie
+  const ligne=(r,d,homme)=>{d=d.filter(Boolean);if(d.length)L.push({r,t:cap(ordinale(r))+" victime : "+(homme?masc(d.join(", ")):d.join(", "))});};
   const nom1=raw("sexe")||val("age")?sujet(false):"";
-  ligne(1,[nom1.charAt(0).toLowerCase()+nom1.slice(1),cat(one("etat"),1)].concat(gr(1)),raw("sexe")==="Homme");
+  ligne(R.p,[nom1.charAt(0).toLowerCase()+nom1.slice(1),cat(one("etat"),1)].concat(gr(1)),raw("sexe")==="Homme");
   let rang=1;
-  S.sapX.forEach(b=>{
+  S.sapX.forEach((b,i)=>{
     const n=Math.max(1,parseInt(b.nb)||1),r=rang+1,age=parseInt(b.age)||0,fem=b.sexe==="féminin";rang+=n;
-    if(n>1){L.push(n+" autres victimes"+(cat(b.gravite,n)?" : "+cat(b.gravite,n):""));return;}
+    if(n>1){L.push({r:R.x[i],t:n+" autres victimes"+(cat(b.gravite,n)?" : "+cat(b.gravite,n):"")});return;}
     const nom=!b.sexe?(age?"victime":""):age&&age<15?(fem?"fille":"garçon"):(fem?"femme":"homme");
-    ligne(r,[nom+(age?(nom?" de ":"")+age+" ans":""),cat(b.gravite,1)].concat(gr(r)),b.sexe==="masculin");
+    ligne(R.x[i],[nom+(age?(nom?" de ":"")+age+" ans":""),cat(b.gravite,1)].concat(gr(r)),b.sexe==="masculin");
   });
-  return L;
+  return L.sort((x,y)=>x.r-y.r).map(x=>x.t);
 }
 function phraseAmbiance(){
   const nat=titrePropre();
@@ -3711,10 +3742,13 @@ function phraseAmbiance(){
     const dit=vic.map(x=>x==="victime inconsciente"?"inconscient":x==="victime incarcérée"?"incarcéré":x);
     // plusieurs victimes : « une fille UR de 9 ans », la catégorie suit le nom
     const et1=one("etat"),su1=S.sapX.length&&su&&(et1==="UA"||et1==="UR")?su.replace(/^(une? \S+)/,"$1 "+et1):su;
-    if(su||dit.length)p+=". "+(S.sapX.length?"La première victime est ":"La victime est ")+[su1].concat(dit).filter(Boolean).join(", ");
+    const rgP=rangsSAP().p,cle=". La "+ordinale(rgP)+" victime est ",aP=su||dit.length;
+    if(aP)p+=(S.sapX.length?cle:". La victime est ")+[su1].concat(dit).filter(Boolean).join(", ");
     p=accorder(pt(p));
-    // les victimes suivantes, décrites après l'accord de la première pour ne pas mêler les genres
-    const suite=autresDecrites(false);
+    // les autres victimes, décrites après l'accord de la principale pour ne pas mêler les genres :
+    // les plus graves avant sa phrase, les autres après
+    const avant=aP?autresDecrites(false,-1):[],suite=aP?autresDecrites(false,1):autresDecrites(false),k=p.indexOf(cle);
+    if(avant.length&&k>=0)p=p.slice(0,k)+". "+avant.join(". ")+p.slice(k);
     return suite.length?p.replace(/[.\s]+$/,"")+". "+suite.join(". "):p;
   }
   if(ambianceCourte()){   // plusieurs victimes sans nature : leur nombre, le bilan humain dit le reste
@@ -3817,6 +3851,7 @@ function analyseRadio(){
     const col=COLLISIONS.find(c=>c.v===raw("collision"));
     if(col&&col.antag&&!raw("antag"))W.push(["am","Collision "+col.v+" : préciser l'antagoniste."]);
     if(!col)W.push(["am","Collision non renseignée."]);
+    if(!essai&&V.some(v=>v.sit==="?"))W.push(["rd","<b>Dans le véhicule : à choisir</b>, incarcérée ou accessible ? « Coincé » ne le dit pas."]);
     if(!raw("cinetique"))W.push(essai?["am","Cinétique non renseignée : elle fait comprendre l'urgence à l'opérateur."]:["rd","<b>Cinétique à choisir</b> : faible, moyenne ou forte. Elle fait comprendre l'urgence à l'opérateur."]);
     if(!raw("vehicA"))W.push(["am","Véhicule mis en cause non renseigné."]);
     if(!multi("actR").length)W.push(["am","<b>Aucune action dans le « je fais ».</b>"]);
@@ -3966,6 +4001,16 @@ function devenirCorps(){
 // Un groupe (2 victimes UR) garde son libellé de groupe et compte pour autant de rangs.
 const ORDINAUX=["première","deuxième","troisième","quatrième","cinquième","sixième","septième","huitième","neuvième","dixième"];
 function ordinale(n){return ORDINAUX[n-1]||n+"e";}
+// Secours à personne : le rang de chaque victime dans les messages suit la gravité (décédée, UA, UR, impliquée) ;
+// à gravité égale, l'ordre de saisie. Un groupe compte pour autant de rangs. p : rang de la victime principale ;
+// x[i] : premier rang de la i-ème fiche des autres victimes ; ordre : ces fiches, de la plus grave à la moins grave.
+function rangsSAP(){
+  const E=[{k:-1,g:one("etat"),n:1}].concat(S.sapX.map((b,i)=>({k:i,g:b.gravite,n:Math.max(1,parseInt(b.nb)||1)})));
+  const O=essai?E:E.map((e,i)=>({e,i})).sort((a,b)=>((RANG_R[a.e.g]??4)-(RANG_R[b.e.g]??4))||a.i-b.i).map(x=>x.e);
+  const R={p:1,x:[],ordre:[]};let r=1;
+  O.forEach(e=>{if(e.k<0)R.p=r;else{R.x[e.k]=r;R.ordre.push(e.k);}r+=e.n;});
+  return R;
+}
 function victimeRang(rang,sexe,cat){
   const d=[];
   if(sexe)d.push("de sexe "+sexe);
@@ -3975,10 +4020,11 @@ function victimeRang(rang,sexe,cat){
 // Les autres victimes saisies une par une sont décrites comme la première, avant le bilan humain :
 // à la radio « La deuxième victime est un homme de 72 ans, présentant une douleur à la poitrine »,
 // à l'écrit « La deuxième victime est de sexe masculin, UA, âgée de 72 ans, présentant une douleur à la poitrine. »
-function autresDecrites(ecrit){
-  let rang=1;const L=[];
-  S.sapX.forEach(b=>{
-    const n=Math.max(1,parseInt(b.nb)||1);rang+=n;
+function autresDecrites(ecrit,sens){
+  const R=rangsSAP(),L=[];
+  R.ordre.forEach(k=>{
+    const b=S.sapX[k],n=Math.max(1,parseInt(b.nb)||1),rang=R.x[k];
+    if(sens&&(sens<0)!==(rang<R.p))return;
     const age=parseInt(b.age)||0,pb=(b.pb||"").trim().replace(/^pr[ée]sent(e|ant)\s+/i,"").replace(/[.\s]+$/,"");
     if(n!==1||(!b.sexe&&!age&&!pb))return;
     const fem=b.sexe!=="masculin",pres=pb?"présentant "+(avecArticle(pb)||pb.charAt(0).toLowerCase()+pb.slice(1)):"";
@@ -4000,38 +4046,37 @@ function autresDecrites(ecrit){
 function victimeP(){
   if(!S.sapX.length)return"la victime";
   const et=one("etat"),sx=raw("sexe");
-  return victimeRang(1,sx?(sx==="Femme"?"féminin":"masculin"):"",et==="UA"||et==="UR"?et:"");
+  return victimeRang(rangsSAP().p,sx?(sx==="Femme"?"féminin":"masculin"):"",et==="UA"||et==="UR"?et:"");
 }
-function transportsAutres(){
-  let rang=1;
-  return S.sapX.map(b=>{
-    const n=Math.max(1,parseInt(b.nb)||1),pl=n>1;
+function transportsAutres(sens){
+  const R=rangsSAP();
+  return R.ordre.filter(k=>!sens||(sens<0)===(R.x[k]<R.p)).map(k=>{
+    const b=S.sapX[k],n=Math.max(1,parseInt(b.nb)||1),pl=n>1;
     const v=(b.vecteur||"").trim(),c=(b.ch||"").trim(),d=(b.devenir||"").trim().replace(/[.\s]+$/,"");
-    const qui=pl?cap(libelleGroupe(b)):cap(victimeRang(rang+1,b.sexe||"",b.gravite||""));
-    rang+=n;
+    const qui=pl?cap(libelleGroupe(b)):cap(victimeRang(R.x[k],b.sexe||"",b.gravite||""));
     if(v||c)return qui+(pl?" sont transportées":" est transportée")+(v?" par "+v:"")+(c?" sur "+c:"");
     return d?qui+" "+lc(d):"";
   }).filter(Boolean);
 }
 // Écrit : « La régulation CRRA 15 a été effectuée et la victime est transportée par… »
 function blocDevenirSAP(){
-  const dev=devenirP(),r=regule(),autres=transportsAutres().map(x=>x+".").join(" ");
-  if(dev==="dcd")return[devenirCorps(),autres].filter(Boolean).join(" ");
+  const dev=devenirP(),r=regule(),avant=transportsAutres(-1).map(x=>x+".").join(" "),autres=transportsAutres(1).map(x=>x+".").join(" ");
+  if(dev==="dcd")return[avant,devenirCorps(),autres].filter(Boolean).join(" ");
   const v=devenirVivante();
-  if(!v)return[(r?"La régulation CRRA 15 a été effectuée. ":"")+"[devenir de la victime]",autres].filter(Boolean).join(" ");
-  return[rlLigne(),pt((r?"La régulation CRRA 15 a été effectuée et "+victimeP()+" ":cap(victimeP())+" ")+v),autres].filter(Boolean).join(" ");
+  if(!v)return[avant,(r?"La régulation CRRA 15 a été effectuée. ":"")+"[devenir de la victime]",autres].filter(Boolean).join(" ");
+  return[avant,rlLigne(),pt((r?"La régulation CRRA 15 a été effectuée et "+victimeP()+" ":cap(victimeP())+" ")+v),autres].filter(Boolean).join(" ");
 }
 // Radio : au compte rendu, le devenir remplace l'action en cours (on ne transporte pas « en cours de bilan »)
 function finRadioSAP(){
   const dev=devenirP();
   if(S.msg!=="cr"||!dev)return null;
-  if(dev==="dcd")return[blocActionsSAP(),devenirCorps()].filter(Boolean).concat(transportsAutres());
-  return(rlLigne()?[rlLigne().replace(/\.$/,"")]:[]).concat([(regule()?"Après régulation CRRA 15, "+victimeP()+" ":cap(victimeP())+" ")+devenirVivante()],transportsAutres());
+  if(dev==="dcd")return[blocActionsSAP()].filter(Boolean).concat(transportsAutres(-1),[devenirCorps()].filter(Boolean),transportsAutres(1));
+  return transportsAutres(-1).concat(rlLigne()?[rlLigne().replace(/\.$/,"")]:[],[(regule()?"Après régulation CRRA 15, "+victimeP()+" ":cap(victimeP())+" ")+devenirVivante()],transportsAutres(1));
 }
 function buildCrSAP(){
   const g=raw("gestes");
   return[lieuCr(),
-    ["À notre arrivée, nous sommes confrontés à "+descSAP()+"."+(g?" "+pt(cap(g)):"")].concat(autresDecrites(true)).join(" "),
+    ["À notre arrivée, nous sommes confrontés à "+descSAP()+(S.sapX.length&&rangsSAP().p!==1?" ("+ordinale(rangsSAP().p)+" victime)":"")+"."+(g?" "+pt(cap(g)):"")].concat(autresDecrites(true)).join(" "),
     bilanEcritSAP(),surLieuxEcrit(),blocActionsSAP(),blocDevenirSAP(),
     enCours()?(actionsAmb().length?cap(actionsAmb().join(", "))+".":""):FIN_SP].filter(Boolean).join("\n");
 }
@@ -4070,15 +4115,15 @@ function victimesRCourtes(){
   const net=t=>{t=(t||"").trim().replace(/^pr[ée]sent(e|ant)\s+/i,"").replace(/[.\s]+$/,"");return t.charAt(0).toLowerCase()+t.slice(1);};
   const masc=t=>t.replace(/incarcérée/g,"incarcéré").replace(/éjectée/g,"éjecté").replace(/restée/g,"resté").replace(/sortie seule/g,"sorti seul")
     .replace(/inconsciente/g,"inconscient").replace(/impliquée/g,"impliqué").replace(/décédée/g,"décédé");
-  return victimesR().map((v,i)=>{
+  return parGravite(victimesR()).map(v=>{
     let a=(v.age||"").trim();
     if(a&&/\d/.test(a)&&!/an|mois/i.test(a))a+=" ans";
     if(a==="1 ans")a="1 an";
     const enfant=/mois/i.test(a)||(parseInt(a)>0&&parseInt(a)<15),fem=v.sexe==="féminin",homme=v.sexe==="masculin";
     const nom=!v.sexe?"":enfant?(fem?"fille":"garçon"):(fem?"femme":"homme");
-    const pb=net(v.pb),grave=i===0?g1:pb&&(v.etat==="UA"||MOT_GRAVE.test(pb)||/inconscien|ACR|arrêt card|hémorrag|détresse/i.test(pb))?[pb]:[];
+    const pb=net(v.pb),grave=v.princ?g1:pb&&(v.etat==="UA"||MOT_GRAVE.test(pb)||/inconscien|ACR|arrêt card|hémorrag|détresse/i.test(pb))?[pb]:[];
     // plusF : accordé avec « victime » ; plus : accordé avec « homme », « garçon »
-    const plusF=[v.sit||""].concat(grave).filter(Boolean),cat=ETATS_R[v.etat]||"";
+    const plusF=[v.sit==="?"?SIT_QUOI:v.sit||""].concat(grave).filter(Boolean),cat=ETATS_R[v.etat]||"";
     return{nom,age:a,fem,cat:homme?masc(cat):cat,catF:cat,plusF,plus:homme?plusF.map(masc):plusF};
   });
 }
@@ -4251,6 +4296,7 @@ function analyseEcrit(){
     const col=COLLISIONS.find(c=>c.v===raw("collision"));
     if(col&&col.antag&&!raw("antag"))W.push(["am","Collision "+col.v+" : préciser l'antagoniste."]);
     if(!col)W.push(["am","Collision non renseignée."]);
+    if(!essai&&V.some(v=>v.sit==="?"))W.push(["rd","<b>Dans le véhicule : à choisir</b>, incarcérée ou accessible ? « Coincé » ne le dit pas."]);
     if(!raw("cinetique"))W.push(essai?["am","Cinétique non renseignée : elle fait comprendre l'urgence à l'opérateur."]:["rd","<b>Cinétique à choisir</b> : faible, moyenne ou forte. Elle fait comprendre l'urgence à l'opérateur."]);
     if(!raw("vehicA"))W.push(["am","Véhicule mis en cause non renseigné."]);
     if(!multi("actR").length)W.push(["am","<b>Aucune action dans le « je fais ».</b>"]);
@@ -5545,6 +5591,13 @@ function majRoutier(){
   $("#vsitBox").hidden=!r;$("#axeBox").hidden=!r;$("#versRoutier").hidden=r;
   // cinétique : les trois puces suivent la case, la rubrique reste rouge tant que rien n'est choisi
   $$("#cinC .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.cin===raw("cinetique"))));
+  if(one("vsit"))S.sitDoute=false;
+  $("#vsitBox").classList.toggle("manque",r&&!essai&&!!S.sitDoute);
+  // plusieurs victimes : l'ordre dans lequel le message les cite, la plus grave d'abord
+  if(r&&!essai&&S.rX.length){const o=victimesRCourtes().map((v,i)=>(i+1)+". "+([(v.nom||"victime")+(v.age?" de "+v.age:""),v.nom?v.cat:v.catF].filter(Boolean).join(", ")));
+    $("#xvHint").textContent="Dans le message, la plus grave d'abord : "+o.join(" · ")+". Jamais le numéro de place dans le véhicule.";}
+  else if(r)$("#xvHint").textContent="Une fiche par victime : sexe, âge, catégorie, transport. Jamais son numéro de place dans le véhicule.";
+  else $("#xvHint").textContent="Nombre et catégorie. Comptées dans le bilan humain : impliqué, UR, UA, décédé."+(!essai&&S.sapX.length?" Dans le message, la plus grave d'abord.":"");
   $("#cinBox").hidden=!r;$("#cinBox").classList.toggle("manque",r&&!essai&&!raw("cinetique"));
   if($("#secCharg"))$("#secCharg").hidden=!r;
   const cdg=x=>/^chef de groupe$/i.test(x);

@@ -1280,9 +1280,9 @@ with sync_playwright() as pw:
     verifier("« Plaie grave » dictée : elle est dite sur la ligne de sa victime, et seulement elle",
              ambiance_g({"autres_victimes": [{"categorie": "UR", "sexe": "Femme", "age": 40, "constat": "une plaie grave de l'abdomen"}], "demande_codis": ["SMUR"]}) + [ph.evaluate(orange_g)],
              [AG, "Bilan humain provisoire : 2 victimes UR", "Première victime : homme de 30 ans, UR", "Deuxième victime : femme de 40 ans, UR, une plaie grave de l'abdomen", 0])
-    verifier("Victime classée UA sans autre élément : ce qu'elle présente explique sa gravité ; le bilan humain donne le total puis la répartition",
-             ambiance_g({"autres_victimes": [{"categorie": "UA", "constat": "une plaie de l'abdomen"}]})[1::2],
-             ["Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR", "Deuxième victime : UA, une plaie de l'abdomen"])
+    verifier("Victime classée UA dictée en second : elle passe en première, ce qu'elle présente explique sa gravité ; le bilan humain donne le total puis la répartition",
+             ambiance_g({"autres_victimes": [{"categorie": "UA", "constat": "une plaie de l'abdomen"}]})[1:],
+             ["Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR", "Première victime : UA, une plaie de l'abdomen", "Deuxième victime : homme de 30 ans, UR"])
     verifier("SMUR demandé pour des plaies non qualifiées de graves : elles ne sont pas citées, une ligne orange le signale sans rien bloquer",
              [ambiance_g({"autres_victimes": [{"categorie": "UR", "constat": "une coupure à l'abdomen"}], "demande_codis": ["SMUR"]})[2:4], ph.evaluate(orange_g), ph.locator("#wGrav").inner_text()],
              [["Première victime : homme de 30 ans, UR", "Deuxième victime : UR"], 1,
@@ -1291,8 +1291,8 @@ with sync_playwright() as pw:
              ambiance_g({"etat": ["victime inconsciente", "avec hémorragie active"], "categorie": "UA", "douleur": 8,
                          "autres_victimes": [{"categorie": "IMP", "sexe": "Femme", "age": 8}, {"categorie": "DCD", "sexe": "Homme", "age": 70}], "demande_codis": ["SMUR"]}) + [ph.evaluate(orange_g)],
              [AG, "Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée",
-              "Première victime : homme de 30 ans, UA, inconscient, hémorragie active, douleur cotée 8 sur 10", "Deuxième victime : fille de 8 ans, impliquée",
-              "Troisième victime : homme de 70 ans, décédé", 0])
+              "Première victime : homme de 70 ans, décédé", "Deuxième victime : homme de 30 ans, UA, inconscient, hémorragie active, douleur cotée 8 sur 10",
+              "Troisième victime : fille de 8 ans, impliquée", 0])
     verifier("Douleur : dite à partir de 7, pas à 6",
              [ambiance_g({"douleur": 7, "autres_victimes": [{"categorie": "UR"}]})[2], ambiance_g({"douleur": 6, "autres_victimes": [{"categorie": "UR"}]})[2]],
              ["Première victime : homme de 30 ans, UR, douleur cotée 7 sur 10", "Première victime : homme de 30 ans, UR"])
@@ -1307,7 +1307,7 @@ with sync_playwright() as pw:
              ph.evaluate("(()=>{applySup('ecrit');rendre();const t=document.getElementById('out').value;applySup('radio');rendre();return t;})()"),
              "Opération de secours sur la commune de COGNAC.\nSecours à 2 victimes pour un traumatisme par agression.\n"
              "Bilan humain provisoire : 2 victimes, soit 1 UA et 1 UR.\n"
-             "Première victime : homme de 30 ans, UR. Deuxième victime : homme de 25 ans, UA, une plaie de l'abdomen.\nJe demande : SMUR.")
+             "Première victime : homme de 25 ans, UA, une plaie de l'abdomen. Deuxième victime : homme de 30 ans, UR.\nJe demande : SMUR.")
     ph.locator("#aHome").click()
     ph.locator(".carte[data-e=cr]").click()
     verifier("Compte rendu : le bilan humain y donne aussi le total puis la répartition",
@@ -1770,17 +1770,17 @@ with sync_playwright() as pw:
       f(0,'sexe','féminin');f(0,'age','35');f(0,'etat','UR');f(0,'sit','accessible');
       f(1,'sexe','masculin');f(1,'age','8');f(1,'etat','IMP');f(1,'sit','sortie seule');
       f(2,'sexe','');f(2,'etat','UA');f(2,'sit','éjectée');f(2,'pb','inconsciente');rendre();})()""")
-    verifier("Plusieurs victimes, à la radio : le total, sa répartition, puis une ligne par victime avec sexe, âge, état et situation",
+    verifier("Plusieurs victimes, à la radio : le total, sa répartition, puis une ligne par victime, la plus grave d'abord, avec sexe, âge, état et situation",
              "\n".join(radio()[4:9]),
              "Bilan humain provisoire : 4 victimes, soit 2 UA, 1 UR et 1 impliquée\n"
              "Première victime : homme de 40 ans, UA, incarcéré, inconscient\n"
-             "Deuxième victime : femme de 35 ans, UR, accessible\n"
-             "Troisième victime : garçon de 8 ans, impliqué, sorti seul\n"
-             "Quatrième victime : UA, éjectée, inconsciente")
+             "Deuxième victime : UA, éjectée, inconsciente\n"
+             "Troisième victime : femme de 35 ans, UR, accessible\n"
+             "Quatrième victime : garçon de 8 ans, impliqué, sorti seul")
     verifier("Plusieurs victimes, à l'écrit : les mêmes lignes ; la situation n'est plus une phrase à part",
              ["\n".join(ecrit()[2:7]), ecrit()[1]],
              ["Bilan humain provisoire : 4 victimes, soit 2 UA, 1 UR et 1 impliquée.\nPremière victime : homme de 40 ans, UA, incarcéré, inconscient.\n"
-              "Deuxième victime : femme de 35 ans, UR, accessible.\nTroisième victime : garçon de 8 ans, impliqué, sorti seul.\nQuatrième victime : UA, éjectée, inconsciente.",
+              "Deuxième victime : UA, éjectée, inconsciente.\nTroisième victime : femme de 35 ans, UR, accessible.\nQuatrième victime : garçon de 8 ans, impliqué, sorti seul.",
               "Secours routier pour un accident de la circulation à forte cinétique mettant en cause un véhicule léger dans une collision frontale contre un poids lourd."])
     verifier("L'écran tient dans la largeur du téléphone avec quatre victimes", ps.evaluate("document.documentElement.scrollWidth"), 390)
     ps.evaluate("S.rX.forEach(b=>{b.sexe='';b.age='';b.sit='';b.pb='';});document.querySelector('#sxSeg button[data-s=Homme]').click();document.querySelector('#age').value='';"
@@ -1857,20 +1857,154 @@ with sync_playwright() as pw:
                                           "dans_vehicule": "piégée", "voie": "voie lente", "collision": "carambolage", "energie": "au gaz",
                                           "autres_victimes": [{"categorie": "UA", "sexe": "homme", "age": 30, "dans_vehicule": "éjecté", "constat": "inconscient"},
                                                               {"categorie": "UR", "sexe": "femme", "age": 50, "incarceree": True}]}})
-    verifier("Dictée : « piégée » est rangée en « accessible », la voie, le carambolage et l'énergie sont rangés, chaque autre victime garde sa situation",
+    verifier("Dictée : la UA éjectée dictée en second passe en première ; « piégée » reste à choisir ; la voie, le carambolage et l'énergie sont rangés",
              [[x for x in rs["l"] if x.startswith(("Dans", "Voie", "Collision", "Énergie", "Autres"))], rs["non"],
               ps.evaluate("[one('vsit'),one('voieR'),raw('collision'),one('energ'),S.rX.map(b=>[b.etat,b.sit,b.pb,b.inc].join('/')).join(' ')]")],
-             [["Autres victimes = deuxième victime : homme, 30 ans, UA, éjectée, inconscient ; troisième victime : femme, 50 ans, UR, incarcérée",
-               "Collision = carambolage", "Dans le véhicule = Accessible", "Voie de circulation = Voie lente (droite)", "Énergie du véhicule = Gaz (GPL, GNV)"], [],
-              ["accessible", "voie lente", "carambolage", "au gaz", "UA/éjectée/inconscient/false UR/incarcérée//true"]])
+             [["Autres victimes = deuxième victime : UR, dans le véhicule : à choisir ; troisième victime : femme, 50 ans, UR, incarcérée",
+               "Collision = carambolage", "Dans le véhicule = Éjectée", "Voie de circulation = Voie lente (droite)", "Énergie du véhicule = Gaz (GPL, GNV)"], [],
+              ["éjectée", "voie lente", "carambolage", "au gaz", "UR/?//false UR/incarcérée//true"]])
     verifier("Consigne de dictée : les trois catégories de victimes, la voie et le carambolage sont demandés",
-             [x in ps.evaluate("dicConsigne(dicCases())") for x in ('"voie"', "« piégée » ne s'emploie plus", "« carambolage »", "numéro de place")], [True] * 4)
+             [x in ps.evaluate("dicConsigne(dicCases())") for x in ('"voie"', "« Coincé », « bloqué » ou « piégé » ne disent pas", "« carambolage »", "numéro de place",
+                                                                 "la plus grave, quel que soit l'ordre dans lequel elles sont dictées")], [True] * 5)
     verifier("Lexique : les nouveaux termes du secours routier",
              ps.evaluate("LEX_CODIS[1][1].map(x=>x[0])"),
              ["Cinétique", "Transmission des victimes", "IMP — impliqué", "Victime accessible", "Victime incarcérée", "Victime éjectée", "Carambolage",
               "Voie lente, voie rapide", "Sortie de la victime", "Je fais", "Énergie du véhicule"])
     verifier("Secours routier : aucune erreur JavaScript", json.dumps(es), "[]")
     ps.close()
+
+    # ── plusieurs victimes, essai du 15 décembre : une adolescente impliquée dictée en premier, puis un homme UR « coincé »
+    ctxm = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    pm = ctxm.new_page()
+    em = []
+    pm.on("pageerror", lambda e: em.append(str(e)))
+    pm.clock.install(time="2026-12-15T10:00:00")
+    pm.goto(V2)
+    pm.wait_for_selector("#ngrid button", state="attached")
+    dictee_m = """(j=>{dicProp=dicLire(JSON.stringify(j),dicCases());dicAfficher();
+      const l=[...document.querySelectorAll('#dicCtl .dci')].map(x=>x.querySelector('b').textContent+' = '+x.querySelector('span').childNodes[1].textContent);
+      const r={l,non:dicProp.non.slice(),doutes:dicProp.doutes.slice()};dicReporter();return r;})"""
+    essai_m = {"accident_route": True, "nature": "Accident de la route", "commune": "Cognac", "vehicule": "un véhicule léger", "cinetique": "moyenne",
+               "sexe": "Femme", "age": 14, "categorie": "IMP", "dans_vehicule": "sortie seule",
+               "autres_victimes": [{"categorie": "UR", "sexe": "homme", "age": 45, "constat": "une fracture de la cuisse", "dans_vehicule": "coincé"}],
+               "demande_codis": ["VSR"]}
+    rm = pm.evaluate(dictee_m, {"cases": essai_m})
+    verifier("Dictée, la moins grave dictée en premier : l'homme UR tient les cases principales, l'adolescente impliquée devient la deuxième victime",
+             [[x for x in rm["l"] if x.startswith(("Sexe", "Âge", "Catégorie", "Constat", "Dans", "Autres"))], rm["non"],
+              pm.evaluate("[raw('sexe'),raw('age'),one('etat'),raw('aggravlib'),one('vsit'),!!S.sitDoute,S.rX.map(b=>[b.sexe,b.age,b.etat,b.sit].join('/')).join(' ')]")],
+             [["Sexe = Homme", "Âge = 45 ans", "Catégorie de la victime = UR · urgence relative",
+               "Autres victimes = deuxième victime : femme, 14 ans, impliquée, sortie seule", "Constat = une fracture de la cuisse", "Dans le véhicule = À choisir : incarcérée ou accessible ?"], [],
+              ["Homme", "45", "UR", "une fracture de la cuisse", "", True, "féminin/14/IMP/sortie seule"]])
+    verifier("Tableau de contrôle : le changement d'ordre et le mot « coincé » sont signalés",
+             [any(d.startswith("La victime la plus grave a été placée en première") for d in rm["doutes"]),
+              any(d.startswith("« Coincé » ne dit pas si la victime est incarcérée ou accessible") for d in rm["doutes"])], [True, True])
+    pm.locator(".carte[data-e=ambiance]").click()
+    lignes_m = lambda: [x for x in pm.input_value("#out").split("\n") if "ictime" in x and not x.startswith("Nous")]
+    verifier("Message d'ambiance : la plus grave en premier, chaque victime avec son sexe, son âge, son état et sa situation ; « coincé » reste à trancher, entre crochets",
+             lignes_m(),
+             ["Bilan humain provisoire : 2 victimes, soit 1 UR et 1 impliquée", "Première victime : homme de 45 ans, UR, [incarcéré ou accessible ?]",
+              "Deuxième victime : fille de 14 ans, impliquée, sortie seule"])
+    verifier("« Dans le véhicule » est encadré en rouge, une alerte rouge le rappelle, rien n'est bloqué",
+             [pm.evaluate("document.querySelector('#vsitBox').classList.contains('manque')"), visible(pm, "#vsitManque"),
+              pm.evaluate("[...document.querySelectorAll('#wC .w.rd')].map(e=>e.textContent)"), pm.locator("#out").is_enabled()],
+             [True, True, ["Dans le véhicule : à choisir, incarcérée ou accessible ? « Coincé » ne le dit pas."], True])
+    pm.locator("#vsit .chip", has_text="Incarcérée").click()
+    verifier("Un appui sur « Incarcérée » : le rouge disparaît, l'équipage du VSR sait ce qu'il aura à traiter",
+             [lignes_m()[1], pm.evaluate("document.querySelector('#vsitBox').classList.contains('manque')"), pm.locator("#wC .w.rd").count(), pm.input_value("#out").split("\n")[1]],
+             ["Première victime : homme de 45 ans, UR, incarcéré", False, 0, "Je demande : VSR, pour un accident à moyenne cinétique"])
+    verifier("Sous les victimes, l'ordre du message est annoncé",
+             pm.locator("#xvHint").inner_text(),
+             "Dans le message, la plus grave d'abord : 1. homme de 45 ans, UR · 2. fille de 14 ans, impliquée. Jamais le numéro de place dans le véhicule.")
+    # la réponse est déjà dans le bon ordre : rien n'est échangé
+    pm.locator("#aHome").click()
+    pm.evaluate("reinitialiser();rendre()")
+    bon = dict(essai_m, sexe="Homme", age=45, categorie="UR", dans_vehicule="incarcérée", constat="une fracture de la cuisse",
+               autres_victimes=[{"categorie": "IMP", "sexe": "femme", "age": 14, "dans_vehicule": "sortie seule"}])
+    rb = pm.evaluate(dictee_m, {"cases": bon})
+    verifier("Réponse déjà rangée la plus grave en premier : aucun échange, aucun signalement",
+             [pm.evaluate("[raw('sexe'),one('etat'),one('vsit'),!!S.sitDoute,S.rX.map(b=>[b.sexe,b.etat,b.sit].join('/')).join(' ')]"),
+              [d for d in rb["doutes"] if "plus grave" in d or "Coincé" in d]],
+             [["Homme", "UR", "incarcérée", False, "féminin/IMP/sortie seule"], []])
+    # gravité égale : la première dictée reste la première ; une autre victime « coincée » a sa liste en rouge
+    pm.evaluate("reinitialiser();rendre()")
+    egal = dict(essai_m, categorie="UR", autres_victimes=[{"categorie": "UR", "sexe": "homme", "age": 45, "dans_vehicule": "bloqué"}, {"categorie": "UA", "sexe": "femme", "age": 70}])
+    re_ = pm.evaluate(dictee_m, {"cases": egal})
+    verifier("Trois victimes, la UA dictée en dernier : elle tient les cases principales ; les deux UR gardent leur ordre",
+             pm.evaluate("[raw('sexe'),raw('age'),one('etat'),S.rX.map(b=>[b.sexe,b.age,b.etat,b.sit].join('/')).join(' ')]"),
+             ["Femme", "70", "UA", "masculin/45/UR/? féminin/14/UR/sortie seule"])
+    pm.locator(".carte[data-e=ambiance]").click()
+    verifier("Autre victime « bloquée » : sa liste est rouge avec « À choisir », le message le montre, l'alerte aussi",
+             [pm.evaluate("(()=>{const e=document.querySelector('#xv select[data-xk=sit]');return [e.classList.contains('manque'),e.selectedOptions[0].textContent]})()"),
+              lignes_m()[1:], pm.locator("#wC .w.rd").count()],
+             [[True, "À choisir : coincée ?"], ["Première victime : femme de 70 ans, UA", "Deuxième victime : homme de 45 ans, UR, [incarcéré ou accessible ?]",
+                                                "Troisième victime : fille de 14 ans, UR, sortie seule"], 1])
+    pm.evaluate("""(()=>{const e=document.querySelector('#xv select[data-xk=sit]');e.value='accessible';e.dispatchEvent(new Event('change',{bubbles:true}));rendre();})()""")
+    verifier("Le choix fait dans la liste : plus de rouge, la ligne est complète",
+             [pm.evaluate("document.querySelector('#xv select[data-xk=sit]').classList.contains('manque')"), lignes_m()[2], pm.locator("#wC .w.rd").count()],
+             [False, "Deuxième victime : homme de 45 ans, UR, accessible", 0])
+    # saisie à la main : la victime principale est la moins grave, le message la classe quand même après
+    pm.locator("#aHome").click()
+    pm.evaluate("reinitialiser();applyType('ROUTIER',true);rendre()")
+    pm.locator(".carte[data-e=ambiance]").click()
+    pm.evaluate("""(()=>{document.querySelector('#commune').value='Cognac';document.querySelector('#age').value='14';document.querySelector('#sxSeg button[data-s=Femme]').click();
+      document.querySelector('#etat .chip[data-v=IMP]').click();document.querySelector('#cinetique').value='forte';
+      S.rX=[{sexe:'masculin',age:'70',etat:'DCD',sit:'',pb:'',vecteur:'',ch:''},{sexe:'masculin',age:'45',etat:'UA',sit:'incarcérée',pb:'inconscient',vecteur:'SMUR',ch:'CH Angoulême'}];
+      renderXV();rendre();})()""")
+    verifier("Saisie à la main : dans le message, l'ordre du bilan humain (décédée, UA, UR, impliquée), quel que soit l'ordre de saisie",
+             lignes_m(),
+             ["Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée", "Première victime : homme de 70 ans, décédé",
+              "Deuxième victime : homme de 45 ans, UA, incarcéré, inconscient", "Troisième victime : fille de 14 ans, impliquée"])
+    crm = pm.evaluate("(()=>{S.msg='cr';const t=buildCodis();S.msg='ambiance';rendre();return t})()").split("\n")
+    verifier("Compte rendu : les mêmes numéros de victime que dans l'ambiance",
+             [x.split(",")[0] + " …" + x.split(",")[-1] for x in crm if x.startswith("La ")],
+             ["La première victime … décédée : devenir à préciser", "La deuxième victime … est transportée par SMUR sur CH Angoulême", "La troisième victime … impliquée : devenir à préciser"])
+    verifier("Mode d'essai : l'ordre de saisie est conservé, les scénarios de référence ne changent pas",
+             pm.evaluate("(()=>{essai=true;const t=devenirR().map(x=>x.split(',')[0]+x.split(',').slice(-2,-1));essai=false;return victimesR().map(v=>v.etat).join(' ')+' | '+parGravite(victimesR()).map(v=>v.etat).join(' ')})()"),
+             "IMP DCD UA | DCD UA IMP")
+
+    # ── secours à personne : l'ordre de gravité s'applique aussi, même quand la victime principale saisie n'est pas la plus grave
+    pm.locator("#aHome").click()
+    pm.evaluate("reinitialiser();applyType('SAP',true);rendre()")
+    pm.locator(".carte[data-e=ambiance]").click()
+    pm.evaluate("""(()=>{document.querySelector('#ngrid button[data-i="9"]').click();
+      document.querySelector('#commune').value='Cognac';document.querySelector('#adresse').value='12 rue des Vignes';
+      document.querySelector('#age').value='9';document.querySelector('#sxSeg button[data-s=Femme]').click();
+      document.querySelector('#etat .chip[data-v=UR]').click();document.querySelector('#aggravlib').value='une déformation du poignet gauche';
+      S.sapX=[{nb:1,qualif:'',gravite:'IMP',sexe:'féminin',age:'40',pb:'',vecteur:'',ch:'',devenir:'reste sur place'},
+              {nb:1,qualif:'',gravite:'UA',sexe:'masculin',age:'73',pb:'une douleur à la poitrine',vecteur:'SMUR',ch:'CH Angoulême'},
+              {nb:2,qualif:'',gravite:'UR',sexe:'',age:'',pb:'',vecteur:'VSAV 2',ch:'CH Cognac'}];
+      document.querySelector('#vect').value='VSAV 1';document.querySelector('#dest').value='CH Cognac';renderXV();rendre();})()""")
+    msg_s = lambda sup, m: pm.evaluate("(([a,b])=>{const s0=S.sup,m0=S.msg;S.sup=a;S.msg=b;const t=buildCodis();S.sup=s0;S.msg=m0;rendre();return t})", [sup, m]).split("\n")
+    verifier("Secours à personne, ambiance : les lignes suivent la gravité, la victime principale saisie en premier passe deuxième ; un groupe garde ses rangs",
+             msg_s("radio", "ambiance")[4:9],
+             ["Bilan humain provisoire : 5 victimes, soit 1 UA, 3 UR et 1 impliquée", "Première victime : homme de 73 ans, UA, une douleur à la poitrine",
+              "Deuxième victime : fille de 9 ans, UR", "2 autres victimes : UR", "Cinquième victime : femme de 40 ans, impliquée"])
+    crs = msg_s("radio", "cr")
+    verifier("Secours à personne, compte rendu radio : chaque victime décrite à son rang, puis son devenir dans le même ordre ; « victime mineure » reste devant la victime concernée",
+             [crs[2], crs[4:9]],
+             ["Nous sommes confrontés à un traumatisme. La première victime est un homme UA de 73 ans, présentant une douleur à la poitrine. "
+              "La deuxième victime est une fille UR de 9 ans, présentant une déformation du poignet gauche. La cinquième victime est une femme impliquée de 40 ans",
+              ["La première victime, de sexe masculin, UA, est transportée par SMUR sur CH Angoulême", "Victime mineure",
+               "La deuxième victime, de sexe féminin, UR, est transportée par VSAV 1 sur CH Cognac", "2 victimes UR sont transportées par VSAV 2 sur CH Cognac",
+               "La cinquième victime, de sexe féminin, impliquée, reste sur place"]])
+    cres = msg_s("ecrit", "cr")
+    verifier("Secours à personne, compte rendu écrit : le rang de la victime principale est dit quand elle n'est pas la plus grave ; mêmes numéros qu'à la radio",
+             [cres[1], cres[3]],
+             ["À notre arrivée, nous sommes confrontés à une victime blessée de sexe féminin, UR, âgée de 9 ans, présentant un traumatisme, avec une déformation du poignet gauche (deuxième victime). "
+              "La première victime est de sexe masculin, UA, âgée de 73 ans, présentant une douleur à la poitrine. La cinquième victime est de sexe féminin, impliquée, âgée de 40 ans.",
+              "La première victime, de sexe masculin, UA, est transportée par SMUR sur CH Angoulême. Victime mineure. La deuxième victime, de sexe féminin, UR, est transportée par VSAV 1 sur CH Cognac. "
+              "2 victimes UR sont transportées par VSAV 2 sur CH Cognac. La cinquième victime, de sexe féminin, impliquée, reste sur place."])
+    pm.evaluate("document.querySelector('#etat .chip[data-v=UA]').click();rendre()")
+    verifier("La victime principale est la plus grave : rien ne change dans la rédaction habituelle, pas de mention de rang",
+             [msg_s("ecrit", "cr")[1].split(". ")[0], msg_s("radio", "ambiance")[5:7], pm.locator("#xvHint").inner_text()],
+             ["À notre arrivée, nous sommes confrontés à une victime blessée de sexe féminin, UA, âgée de 9 ans, présentant un traumatisme, avec une déformation du poignet gauche",
+              ["Première victime : fille de 9 ans, UA, une déformation du poignet gauche", "Deuxième victime : homme de 73 ans, UA, une douleur à la poitrine"],
+              "Nombre et catégorie. Comptées dans le bilan humain : impliqué, UR, UA, décédé. Dans le message, la plus grave d'abord."])
+    verifier("Consigne de dictée : une case de classement ne se déduit pas, elle reste vide si le terme attendu n'est pas dit",
+             [x in pm.evaluate("dicConsigne(dicCases())") for x in ("ne les déduis jamais d'une description", "Si le terme attendu n'est pas dit, omets la case", "seulement si le terme lui-même est dit")],
+             [True, True, True])
+    verifier("Plusieurs victimes du 15 décembre : aucune erreur JavaScript", json.dumps(em), "[]")
+    pm.close()
     nav.close()
 
 print()
