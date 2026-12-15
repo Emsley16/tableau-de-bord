@@ -199,6 +199,12 @@ textarea.champ { min-height: 220px; font-size: .9rem; line-height: 1.4; }
 .suivi-session { margin: 12px 0 2px; padding: 4px 12px; border: 1px solid var(--trait); border-radius: 12px; }
 .suivi-session .coche { padding: 8px 0; }
 .suivi-session .coche + .coche { border-top: 1px solid var(--trait); }
+.ligne-repas { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--trait); }
+.ligne-repas .coche { flex: 1 1 auto; min-width: 0; }
+.radios { display: grid; gap: 2px; }
+.radios > .coche { padding: 10px 0; border-top: 1px solid var(--trait); }
+.radios > .coche:first-child { border-top: 0; }
+#repas-conv { gap: 12px; padding: 2px 0 12px 30px; }
 .edition { text-align: center; color: var(--brume); font-size: .82rem; margin: 18px 0 4px; }
 /* feuille (fenêtre du bas) */
 .voile { position: fixed; inset: 0; z-index: 50; background: rgba(3, 9, 22, .72); display: flex; align-items: flex-end; justify-content: center; }
@@ -847,7 +853,7 @@ a.btn.fort { color: #071530; }
     const s = Object.assign({
       id: nouvelId('s'), titre: 'Session ' + n, date: '', debut: '08:00', fin: '17:00', lieu: state.cis || '',
       blocs: state.regles.blocs.slice(), duree: null, stagiaires: [], formateurs: [], statut: 'prevue',
-      pvDate: '', pvRef: '', resultats: {}, pharmacieCommandee: false, planning: null, notes: ''
+      pvDate: '', pvRef: '', resultats: {}, pharmacieCommandee: false, planning: null, repas: null, notes: ''
     }, champs || {});
     state.sessions.push(s);
     return s;
@@ -858,6 +864,7 @@ a.btn.fort { color: #071530; }
     return creerSession(state, {
       titre: src.titre + ' (copie)', date: '', debut: src.debut, fin: src.fin, lieu: src.lieu,
       blocs: src.blocs.slice(), duree: src.duree, notes: src.notes,
+      repas: src.repas && src.repas.mode ? { mode: src.repas.mode, nom: src.repas.nom || '', reserve: false, date: '' } : null,   // le choix est repris, pas la réservation
       formateurs: opt.avecFormateurs ? src.formateurs.slice() : []
     });
   }
@@ -925,6 +932,45 @@ a.btn.fort { color: #071530; }
   function noterPharmacie(state, id, faite, aujourdhui) {
     const s = session(state, id); if (!s) return { ok: false, raison: 'Introuvable.' };
     s.pharmacieCommandee = !!faite; s.pharmacieDate = faite ? (aujourdhui || '') : ''; return { ok: true };
+  }
+  /* Restauration d'une session : trois modes au choix, et une case « réservée » cochée à la main, jamais automatiquement.
+     Les libellés des modes et la liste des restaurants conventionnés sont des données (chaque centre a les siens) ; ceux d'origine sont neutres. */
+  const RESTAURATION_DEFAUT = { conv: 'Restaurant conventionné', ecole: 'Restaurant du centre de formation', plateaux: 'Plateaux repas', restaurants: [] };
+  const MODES_REPAS = ['conv', 'ecole', 'plateaux'];
+  function restauration(state) {
+    const r = (state.prefs && state.prefs.restauration) || {}, o = {};
+    MODES_REPAS.forEach((k) => { o[k] = typeof r[k] === 'string' && r[k].trim() ? r[k].trim() : RESTAURATION_DEFAUT[k]; });
+    o.restaurants = (Array.isArray(r.restaurants) ? r.restaurants : []).map((x) => String(x || '').trim()).filter(Boolean);
+    return o;
+  }
+  function libelleRepas(state, s) {
+    const r = s && s.repas; if (!r || !MODES_REPAS.includes(r.mode)) return '';
+    const R = restauration(state);
+    return r.mode === 'conv' ? (r.nom ? r.nom + ' (' + R.conv.charAt(0).toLowerCase() + R.conv.slice(1) + ')' : R.conv) : R[r.mode];
+  }
+  // choix du mode ; pour un restaurant conventionné, son nom, enregistré dans la liste s'il est nouveau. Changer de choix annule la réservation notée.
+  function choisirRepas(state, id, choix) {
+    const s = session(state, id); if (!s) return { ok: false, raison: 'Introuvable.' };
+    const c = choix || {}, mode = c.mode || '';
+    if (!mode) { const avait = !!(s.repas && s.repas.reserve); s.repas = null; return { ok: true, efface: true, annulee: avait }; }
+    if (!MODES_REPAS.includes(mode)) return { ok: false, raison: 'Choisissez un mode de restauration.' };
+    let nom = '';
+    if (mode === 'conv') {
+      nom = String(c.nom || '').trim().replace(/\s+/g, ' ');
+      if (!nom) return { ok: false, raison: 'Indiquez le restaurant conventionné.' };
+      const L = restauration(state).restaurants, deja = L.find((x) => cleNomRepas(x) === cleNomRepas(nom));
+      if (deja) nom = deja;
+      else { state.prefs = state.prefs || {}; state.prefs.restauration = Object.assign({}, state.prefs.restauration, { restaurants: L.concat(nom) }); }
+    }
+    const avant = s.repas || {}, meme = avant.mode === mode && (avant.nom || '') === nom, annulee = !meme && !!avant.reserve;
+    s.repas = meme ? avant : { mode, nom, reserve: false, date: '' };
+    return { ok: true, annulee, nouveau: !meme };
+  }
+  function cleNomRepas(x) { return String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function noterRepas(state, id, faite, aujourdhui) {
+    const s = session(state, id); if (!s) return { ok: false, raison: 'Introuvable.' };
+    if (!s.repas || !MODES_REPAS.includes(s.repas.mode)) return { ok: false, raison: 'Choisissez d\'abord le mode de restauration.' };
+    s.repas.reserve = !!faite; s.repas.date = faite ? (aujourdhui || '') : ''; return { ok: true };
   }
   function limitePharmacie(state, s) { return s && s.date ? ajouterJours(s.date, -state.regles.delaiPharmacieJours) : ''; }
   function oublierPlanning(state, id) {
@@ -1307,7 +1353,7 @@ a.btn.fort { color: #071530; }
 
   function etatInitial(agents, cis, sessions, programmes, anciens, options) {
     const o = options || {};
-    const st = { version: 29, cis: cis || '', sdis: o.sdis || '', regles: JSON.parse(JSON.stringify(REGLES_DEFAUT)), agents: agents || [], sessions: [], prefs: Object.assign({ tri: 'grade', signature: o.signature || SIGNATURE_DEFAUT, contactFormation: o.contactFormation || '' }, o.mailStages ? { mailStages: o.mailStages } : {}, o.modeles ? { modeles: JSON.parse(JSON.stringify(o.modeles)) } : {}), historique: {}, archives: {}, programmes: {}, stages: [], adresses: {}, telephones: {} };
+    const st = { version: 29, cis: cis || '', sdis: o.sdis || '', regles: JSON.parse(JSON.stringify(REGLES_DEFAUT)), agents: agents || [], sessions: [], prefs: Object.assign({ tri: 'grade', signature: o.signature || SIGNATURE_DEFAUT, contactFormation: o.contactFormation || '' }, o.mailStages ? { mailStages: o.mailStages } : {}, o.modeles ? { modeles: JSON.parse(JSON.stringify(o.modeles)) } : {}, o.restauration ? { restauration: JSON.parse(JSON.stringify(o.restauration)) } : {}), historique: {}, archives: {}, programmes: {}, stages: [], adresses: {}, telephones: {} };
     (o.stages || []).forEach((c) => { const x = JSON.parse(JSON.stringify(c)); const r = creerStage(st, x); if (r.ok) Object.assign(r.stage, { id: x.id || r.stage.id, archive: !!x.archive, notes: String(x.notes || ''), formateurs: (x.formateurs || []).map((f) => ({ agentId: f.agentId || '', nom: String(f.nom || ''), jours: (f.jours || []).filter((j) => r.stage.jours.includes(j)).sort() })) }); });
     (programmes || []).forEach((p) => { st.programmes[p.annee] = JSON.parse(JSON.stringify(p)); });
     // historique fourni avec la base (comptes rendus des années passées) : rangé par année, puis retiré des fiches
@@ -1381,6 +1427,7 @@ a.btn.fort { color: #071530; }
         const r = ajouterFormateur(base, s.id, id); if (r && r.ok === false) R.ignores.push(nomAgent(agent(base, id)) + ' : ' + r.raison); else R.formateurs += 1;
       });
       if (!s.notes && c.notes) s.notes = c.notes;
+      if (!(s.repas && s.repas.mode) && c.repas && c.repas.mode) s.repas = copie(c.repas);
     });
     Object.keys(autre.programmes || {}).forEach((y) => { if (!base.programmes[y]) { base.programmes[y] = copie(autre.programmes[y]); R.programmes += 1; } });
     // stages : un stage absent est ajouté avec son équipe ; pour un stage déjà là, seuls les formateurs manquants sont ajoutés, avec leurs disponibilités
@@ -1402,6 +1449,14 @@ a.btn.fort { color: #071530; }
       base.prefs = base.prefs || {};
       if (!base.prefs.modeles && autre.prefs.modeles) { base.prefs.modeles = copie(autre.prefs.modeles); R.reglages += 1; }
       if (!base.prefs.mailStages && autre.prefs.mailStages) { base.prefs.mailStages = autre.prefs.mailStages; R.reglages += 1; }
+      // restauration : un libellé n'est repris que si l'appareil n'a pas le sien ; les restaurants conventionnés qui manquent sont ajoutés à la liste
+      if (autre.prefs.restauration) {
+        const a = autre.prefs.restauration, b = Object.assign({}, base.prefs.restauration); let n = 0;
+        MODES_REPAS.forEach((k) => { if (!(typeof b[k] === 'string' && b[k].trim()) && typeof a[k] === 'string' && a[k].trim()) { b[k] = a[k].trim(); n += 1; } });
+        const L = (Array.isArray(b.restaurants) ? b.restaurants : []).slice();
+        (Array.isArray(a.restaurants) ? a.restaurants : []).forEach((x) => { const v = String(x || '').trim(); if (v && !L.some((y) => cleNomRepas(y) === cleNomRepas(v))) { L.push(v); n += 1; } });
+        if (n) { b.restaurants = L; base.prefs.restauration = b; R.reglages += 1; }
+      }
     }
     R.total = R.agents + R.fiches + R.journees + R.historique + R.anciens + R.sessions + R.inscriptions + R.formateurs + R.programmes + R.stages + R.equipiers + R.adresses + R.reglages;
     return R;
@@ -1420,7 +1475,7 @@ a.btn.fort { color: #071530; }
     if (R.programmes) L.push(pl(R.programmes, 'programme ajouté', 'programmes ajoutés'));
     if (R.stages) L.push(pl(R.stages, 'stage ajouté', 'stages ajoutés'));
     if (R.adresses) L.push(pl(R.adresses, 'coordonnée de formateur ajoutée', 'coordonnées de formateurs ajoutées'));
-    if (R.reglages) L.push(pl(R.reglages, 'réglage des messages ajouté (modèles, adresse du référent)', 'réglages des messages ajoutés (modèles, adresse du référent)'));
+    if (R.reglages) L.push(pl(R.reglages, 'réglage ajouté (formules des messages, adresse du référent, restauration)', 'réglages ajoutés (formules des messages, adresse du référent, restauration)'));
     if (R.equipiers) L.push(pl(R.equipiers, 'formateur ajouté à l\'équipe d\'un stage', 'formateurs ajoutés aux équipes des stages'));
     return L;
   }
@@ -1437,7 +1492,8 @@ a.btn.fort { color: #071530; }
     creerSession, copierSession, supprimerSession, deplacerStagiaire, ajouterFormateur, retirerFormateur,
     cloturerSession, promouvoirFormateur, rouvrirSession, noterPharmacie, limitePharmacie, informerPlanning, oublierPlanning, signatureSession, messagePlanning, ficheSession, texteSession, synthese, etatInitial, completerBase, resumeComplement,
     stage, joursEntre, anneeStage, jourMois, jourSemaine, plageStage, libelleStage, nomFormateurStage, creerStage, modifierStage, supprimerStage, archiverStage, archiverStagesAnnee,
-    ajouterFormateurStage, retirerFormateurStage, basculerJourStage, basculerTousJoursStage, anneesStages, stagesAnnee, stagesArchives, equipeParJour, recapFormateurs, texteStages, texteFormateur, contactsFormateurs, noterAdresse, noterTelephone, MODELES_DEFAUT, modeles, reglerModeles, modelesOrigine
+    ajouterFormateurStage, retirerFormateurStage, basculerJourStage, basculerTousJoursStage, anneesStages, stagesAnnee, stagesArchives, equipeParJour, recapFormateurs, texteStages, texteFormateur, contactsFormateurs, noterAdresse, noterTelephone, MODELES_DEFAUT, modeles, reglerModeles, modelesOrigine,
+    RESTAURATION_DEFAUT, MODES_REPAS, restauration, libelleRepas, choisirRepas, noterRepas
   };
 });
 
@@ -1467,7 +1523,7 @@ window.__STAGES__ = [];
   const SEED_STAGES = window.__STAGES__ || [];   // stages d'un jeu d'essai ; vide dans le programme publié
   const OPT = window.__OPTIONS__ || {};   // nom du centre, du service et signature d'un jeu d'essai
   const VERSION = 29;
-  const EDITION = 'édition 36 du 14 décembre 2026';   // numéro visible en bas de chaque écran : sert à vérifier quel fichier est ouvert
+  const EDITION = 'édition 37 du 15 décembre 2026';   // numéro visible en bas de chaque écran : sert à vérifier quel fichier est ouvert
   const $ = (sel, el) => (el || document).querySelector(sel);
   const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pl = (n, mot, plur) => n + ' ' + (n > 1 ? (plur || mot + 's') : mot);
@@ -1495,6 +1551,7 @@ window.__STAGES__ = [];
       s.stagiaires = s.stagiaires || []; s.formateurs = s.formateurs || []; s.resultats = s.resultats || {};
       if (!s.blocs || !s.blocs.length) s.blocs = d.regles.blocs.slice();
       s.statut = s.statut === 'realisee' ? 'realisee' : 'prevue';
+      s.repas = s.repas && C.MODES_REPAS.includes(s.repas.mode) ? { mode: s.repas.mode, nom: String(s.repas.nom || ''), reserve: !!s.repas.reserve, date: String(s.repas.date || '') } : null;   // restauration (édition 37)
     });
     ['adresses', 'telephones'].forEach((r) => { d[r] = d[r] && typeof d[r] === 'object' && !Array.isArray(d[r]) ? d[r] : {}; });   // coordonnées des formateurs des stages (éditions 35 et 36)
     // mes stages : absents des bases d'avant l'édition 33
@@ -1649,7 +1706,8 @@ window.__STAGES__ = [];
       + '<h4>Stagiaires</h4><div class="zone" data-drop="' + h(s.id) + '"><div class="puces">' + (sta.length ? sta.map((a) => puce(a, 'stagiaire', s.id, fini)).join('') : '<span class="vide">Aucun stagiaire inscrit.</span>') + '</div></div>'
       + (fini ? '' : '<div class="suivi-session">'
         + '<label class="coche"><input type="checkbox" data-a="sg-informe" data-s="' + h(s.id) + '"' + (s.planning ? ' checked' : '') + '><span>Service général informé' + (s.planning && s.planning.date ? ' <span class="discret petit">le ' + C.dateCourte(s.planning.date) + '</span>' : '') + '</span></label>'
-        + '<label class="coche"><input type="checkbox" data-a="pharmacie-demandee" data-s="' + h(s.id) + '"' + (s.pharmacieCommandee ? ' checked' : '') + '><span>Consommables demandés à la pharmacie' + (s.pharmacieCommandee ? (s.pharmacieDate ? ' <span class="discret petit">le ' + C.dateCourte(s.pharmacieDate) + '</span>' : '') : (C.limitePharmacie(S, s) ? ' <span class="discret petit">à demander avant le ' + C.dateCourte(C.limitePharmacie(S, s)) + '</span>' : '')) + '</span></label></div>')
+        + '<label class="coche"><input type="checkbox" data-a="pharmacie-demandee" data-s="' + h(s.id) + '"' + (s.pharmacieCommandee ? ' checked' : '') + '><span>Consommables demandés à la pharmacie' + (s.pharmacieCommandee ? (s.pharmacieDate ? ' <span class="discret petit">le ' + C.dateCourte(s.pharmacieDate) + '</span>' : '') : (C.limitePharmacie(S, s) ? ' <span class="discret petit">à demander avant le ' + C.dateCourte(C.limitePharmacie(S, s)) + '</span>' : '')) + '</span></label>'
+        + ligneRepas(s) + '</div>')
       + '<ul class="ctl">' + lis + '</ul>'
       + '<div class="pied rang">' + (fini
         ? '<button type="button" class="btn fin" data-a="rouvrir" data-s="' + h(s.id) + '">Rouvrir</button>'
@@ -1660,6 +1718,27 @@ window.__STAGES__ = [];
   function htmlVivier() {
     const v = filtrer(vivier(ui.fViv === 'formateurs'), ui.fViv, ui.qViv);
     return v.length ? v.map((a) => puce(a, 'vivier', '')).join('') : '<span class="vide">Personne à inscrire avec ce filtre.</span>';
+  }
+  // restauration : la case se coche à la main ; le bouton à droite ouvre le choix du mode
+  function ligneRepas(s) {
+    const lib = C.libelleRepas(S, s), r = s.repas || {};
+    return '<div class="ligne-repas"><label class="coche"><input type="checkbox" data-a="repas-reserve" data-s="' + h(s.id) + '"' + (r.reserve ? ' checked' : '') + '><span>Restauration réservée'
+      + (r.reserve && r.date ? ' <span class="discret petit">le ' + C.dateCourte(r.date) + '</span>' : '') + '<br><span class="discret petit">' + (lib ? h(lib) : 'mode de restauration à choisir') + '</span></span></label>'
+      + '<button type="button" class="btn fin mini" data-a="f-repas" data-s="' + h(s.id) + '">' + (lib ? 'Modifier' : 'Choisir') + '</button></div>';
+  }
+  function feuilleRepas(sid) {
+    const s = C.session(S, sid); if (!s) return;
+    const R = C.restauration(S), r = s.repas || {}, nom = r.mode === 'conv' ? r.nom : '';
+    const radio = (k) => '<label class="coche"><input type="radio" name="mode" value="' + k + '"' + (r.mode === k ? ' checked' : '') + '><span>' + h(R[k]) + '</span></label>';
+    const liste = R.restaurants.concat(nom && !R.restaurants.includes(nom) ? [nom] : []);
+    ouvrir('Restauration', '<form class="form" data-form="repas" data-s="' + h(sid) + '" id="form-repas"><div class="radios" role="radiogroup" aria-label="Mode de restauration">' + radio('conv')
+      + '<div id="repas-conv" style="display:' + (r.mode === 'conv' ? 'grid' : 'none') + '">'
+      + (liste.length ? '<label>Restaurant<select class="champ" name="nom">' + liste.map((x, i) => '<option' + ((nom ? x === nom : i === 0) ? ' selected' : '') + '>' + h(x) + '</option>').join('') + '</select></label>' : '')
+      + '<label>' + (liste.length ? 'Ou un nouveau restaurant conventionné' : 'Nom du restaurant conventionné') + '<input class="champ" name="nouveau" autocomplete="off" placeholder="' + (liste.length ? 'Il sera enregistré dans la liste' : '') + '"></label></div>'
+      + radio('ecole') + radio('plateaux') + '</div>'
+      + '<p class="discret petit">La case « Restauration réservée » se coche à la main sur la session, une fois la réservation faite. Changer de choix la décoche.</p></form>',
+      (r.mode ? '<button type="button" class="btn fin" data-a="repas-effacer" data-s="' + h(sid) + '">Aucun repas</button>' : '<button type="button" class="btn fin" data-a="fermer">Annuler</button>') + '<button class="btn fort" form="form-repas">Enregistrer</button>',
+      h(s.titre) + (s.date ? ', ' + C.dateCourte(s.date) : ''));
   }
   function vueSessions() {
     const tri = S.sessions.slice().sort((a, b) => (a.statut === 'realisee') - (b.statut === 'realisee') || (a.date || '9999').localeCompare(b.date || '9999'));
@@ -2363,6 +2442,13 @@ window.__STAGES__ = [];
     'copier-msg': () => copierTexte($('#msg-planning').value, 'Message copié'),
     // cases de suivi de la session : cochées ou décochées à la main, jamais par l'outil
     'pharmacie-demandee': (d) => { const s = C.session(S, d.s); if (!s) return; const faite = !s.pharmacieCommandee; C.noterPharmacie(S, d.s, faite, auj()); maj(faite ? 'Consommables notés comme demandés' : 'Case décochée : consommables à demander'); },
+    'f-repas': (d) => feuilleRepas(d.s),
+    'repas-effacer': (d) => { if (jouer(C.choisirRepas(S, d.s, { mode: '' }))) { fermer(); maj('Restauration : plus de choix pour cette session'); } },
+    'repas-reserve': (d) => {
+      const s = C.session(S, d.s); if (!s) return;
+      if (!(s.repas && s.repas.mode)) { rendre(); feuilleRepas(d.s); return toast('Choisissez d\'abord le mode de restauration'); }   // la case ne se coche pas sans choix
+      const faite = !s.repas.reserve; C.noterRepas(S, d.s, faite, auj()); maj(faite ? 'Restauration notée comme réservée' : 'Case décochée : restauration à réserver');
+    },
     'sg-informe': (d) => { const s = C.session(S, d.s); if (!s) return; if (s.planning) { C.oublierPlanning(S, d.s); maj('Case décochée : service général à informer'); } else { C.informerPlanning(S, d.s, auj()); maj('Service général noté comme informé'); } },
     exporter: () => {
       try {
@@ -2389,6 +2475,12 @@ window.__STAGES__ = [];
       if (!jouer(r)) return;
       ui.anStages = String(C.anneeStage(r.stage)); ui.vue = 'stages'; fermer();
       maj(d.s ? 'Stage enregistré' + (r.retirees ? ' : ' + pl(r.retirees, 'disponibilité retirée', 'disponibilités retirées') + ' avec les jours supprimés' : '') : 'Stage créé : ajoutez son équipe de formateurs');
+    },
+    repas: (f, d) => {
+      const m = f.querySelector('[name=mode]:checked'); if (!m) return toast('Choisissez un mode de restauration.', true);
+      const r = C.choisirRepas(S, d.s, { mode: m.value, nom: (f.nouveau && f.nouveau.value.trim()) || (f.nom ? f.nom.value : '') });
+      if (!jouer(r)) return;
+      fermer(); maj('Restauration : ' + C.libelleRepas(S, C.session(S, d.s)) + (r.annulee ? '. La réservation notée pour l\'ancien choix est décochée' : ''));
     },
     modeles: (f) => { C.reglerModeles(S, { refDebut: f.refDebut.value, refFin: f.refFin.value, forDebut: f.forDebut.value, forPhrase: f.forPhrase.value, forFin: f.forFin.value }); sauver(); retourMail(); avis('Formules enregistrées'); },
     'formateur-stage': (f, d) => { const r = C.ajouterFormateurStage(S, d.s, { nom: f.nom.value, prenom: f.prenom.value }); if (jouer(r)) { ui.equipes.add(d.s); fermer(); maj(r.formateur.nom + ' ajouté : touchez ses jours de disponibilité'); } },
@@ -2494,6 +2586,7 @@ window.__STAGES__ = [];
   });
   document.addEventListener('change', (ev) => {
     const t = ev.target;
+    if (t.form && t.form.id === 'form-repas' && t.name === 'mode') { $('#repas-conv').style.display = t.value === 'conv' ? 'grid' : 'none'; return; }
     if (t.form && t.form.id === 'form-stage' && ['debut', 'fin', 'ouvres'].includes(t.name)) majJoursStage(t.form);
     else if (t.dataset.notesStage) { const s = C.stage(S, t.dataset.notesStage); if (s && !s.archive && s.notes !== t.value) { s.notes = t.value; sauver(); avis('Notes enregistrées'); } }
     else if (t.id === 'mail-a') { S.prefs.mailStages = t.value.trim(); sauver(); majLienMail(); }
