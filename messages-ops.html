@@ -1205,7 +1205,7 @@ body.essai #copJ,body.essai .carte,body.essai .acc-q,body.essai .acc-outils,body
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const VERSION="2026.12.15b";
+const VERSION="2026.12.15c";
 const CLE="msgops.v1";
 let motif="malaise", pbs=[{p:"",a:""}];
 
@@ -3600,8 +3600,8 @@ function bilanEcritSAP(){
 // Routier : un ACR constaté s'annonce à part, hors bilan humain
 // Situation d'une autre victime : la liste « Dans le véhicule » ; les fiches d'avant le 15/12/2026 n'avaient que la case « incarcérée »
 const sitX=b=>b.sit!==undefined?b.sit:b.inc?"incarcérée":"";
-// Dans les messages, la victime la plus grave d'abord, dans l'ordre du bilan humain : décédée, UA, UR, impliquée
-const RANG_R={DCD:0,UA:1,UR:2,IMP:3};
+// Dans les messages, les victimes vivantes d'abord, de la plus grave à la moins grave, puis les victimes décédées
+const RANG_R={UA:0,UR:1,IMP:2,DCD:3};
 const parGravite=V=>essai?V:V.map((v,i)=>({v,i})).sort((a,b)=>((RANG_R[a.v.etat]??4)-(RANG_R[b.v.etat]??4))||a.i-b.i).map(x=>x.v);
 const SIT_QUOI="[incarcérée ou accessible ?]";
 function acrRoutier(){return multi("aggrav").includes("en ACR")?"Une victime en ACR":"";}
@@ -4001,7 +4001,7 @@ function devenirCorps(){
 // Un groupe (2 victimes UR) garde son libellé de groupe et compte pour autant de rangs.
 const ORDINAUX=["première","deuxième","troisième","quatrième","cinquième","sixième","septième","huitième","neuvième","dixième"];
 function ordinale(n){return ORDINAUX[n-1]||n+"e";}
-// Secours à personne : le rang de chaque victime dans les messages suit la gravité (décédée, UA, UR, impliquée) ;
+// Secours à personne : le rang de chaque victime dans les messages suit la gravité (UA, UR, impliquée, puis décédée) ;
 // à gravité égale, l'ordre de saisie. Un groupe compte pour autant de rangs. p : rang de la victime principale ;
 // x[i] : premier rang de la i-ème fiche des autres victimes ; ordre : ces fiches, de la plus grave à la moins grave.
 function rangsSAP(){

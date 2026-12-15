@@ -1291,8 +1291,8 @@ with sync_playwright() as pw:
              ambiance_g({"etat": ["victime inconsciente", "avec hémorragie active"], "categorie": "UA", "douleur": 8,
                          "autres_victimes": [{"categorie": "IMP", "sexe": "Femme", "age": 8}, {"categorie": "DCD", "sexe": "Homme", "age": 70}], "demande_codis": ["SMUR"]}) + [ph.evaluate(orange_g)],
              [AG, "Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée",
-              "Première victime : homme de 70 ans, décédé", "Deuxième victime : homme de 30 ans, UA, inconscient, hémorragie active, douleur cotée 8 sur 10",
-              "Troisième victime : fille de 8 ans, impliquée", 0])
+              "Première victime : homme de 30 ans, UA, inconscient, hémorragie active, douleur cotée 8 sur 10", "Deuxième victime : fille de 8 ans, impliquée",
+              "Troisième victime : homme de 70 ans, décédé", 0])
     verifier("Douleur : dite à partir de 7, pas à 6",
              [ambiance_g({"douleur": 7, "autres_victimes": [{"categorie": "UR"}]})[2], ambiance_g({"douleur": 6, "autres_victimes": [{"categorie": "UR"}]})[2]],
              ["Première victime : homme de 30 ans, UR, douleur cotée 7 sur 10", "Première victime : homme de 30 ans, UR"])
@@ -1950,17 +1950,17 @@ with sync_playwright() as pw:
       document.querySelector('#etat .chip[data-v=IMP]').click();document.querySelector('#cinetique').value='forte';
       S.rX=[{sexe:'masculin',age:'70',etat:'DCD',sit:'',pb:'',vecteur:'',ch:''},{sexe:'masculin',age:'45',etat:'UA',sit:'incarcérée',pb:'inconscient',vecteur:'SMUR',ch:'CH Angoulême'}];
       renderXV();rendre();})()""")
-    verifier("Saisie à la main : dans le message, l'ordre du bilan humain (décédée, UA, UR, impliquée), quel que soit l'ordre de saisie",
+    verifier("Saisie à la main : dans le message, les vivantes d'abord, de la plus grave à la moins grave, puis la victime décédée, quel que soit l'ordre de saisie",
              lignes_m(),
-             ["Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée", "Première victime : homme de 70 ans, décédé",
-              "Deuxième victime : homme de 45 ans, UA, incarcéré, inconscient", "Troisième victime : fille de 14 ans, impliquée"])
+             ["Bilan humain provisoire : 3 victimes, soit 1 décédée, 1 UA et 1 impliquée", "Première victime : homme de 45 ans, UA, incarcéré, inconscient",
+              "Deuxième victime : fille de 14 ans, impliquée", "Troisième victime : homme de 70 ans, décédé"])
     crm = pm.evaluate("(()=>{S.msg='cr';const t=buildCodis();S.msg='ambiance';rendre();return t})()").split("\n")
     verifier("Compte rendu : les mêmes numéros de victime que dans l'ambiance",
              [x.split(",")[0] + " …" + x.split(",")[-1] for x in crm if x.startswith("La ")],
-             ["La première victime … décédée : devenir à préciser", "La deuxième victime … est transportée par SMUR sur CH Angoulême", "La troisième victime … impliquée : devenir à préciser"])
+             ["La première victime … est transportée par SMUR sur CH Angoulême", "La deuxième victime … impliquée : devenir à préciser", "La troisième victime … décédée : devenir à préciser"])
     verifier("Mode d'essai : l'ordre de saisie est conservé, les scénarios de référence ne changent pas",
              pm.evaluate("(()=>{essai=true;const t=devenirR().map(x=>x.split(',')[0]+x.split(',').slice(-2,-1));essai=false;return victimesR().map(v=>v.etat).join(' ')+' | '+parGravite(victimesR()).map(v=>v.etat).join(' ')})()"),
-             "IMP DCD UA | DCD UA IMP")
+             "IMP DCD UA | UA IMP DCD")
 
     # ── secours à personne : l'ordre de gravité s'applique aussi, même quand la victime principale saisie n'est pas la plus grave
     pm.locator("#aHome").click()
